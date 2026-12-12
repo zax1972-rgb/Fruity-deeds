@@ -806,7 +806,7 @@ function finale(top, o = {}) {
     if (top[2]) { at(t, () => { say("In 3rd place…"); SND.drumroll(1.5); }); reveal(2, t + 1500); t += 6400; }
     if (top[1]) { at(t, () => { say("In 2nd place…"); SND.drumroll(1.5); }); reveal(1, t + 1500); t += 6400; }
     at(t, () => { say("And the winner is…"); SND.drumroll(2.4); }); reveal(0, t + 2400); t += 6200;
-    at(t, () => { $("#fsub").innerHTML = ""; $(".fin-t").innerHTML = `<span>Congratulations!</span>`; top.forEach((_, i) => $("#run" + i)?.classList.add("dance")); fw.start(1.6); cf.rain(3); at2.flashes(.2); SND.cheer(); SND.clap(60); SND.fanfare(); });
+    at(t, () => { $("#fsub").innerHTML = ""; $(".fin-t").innerHTML = `<span>Congratulations!</span>`; top.forEach((_, i) => { const r = $("#run" + i); if (r) { r.classList.remove("dance"); r.classList.add(i === 0 ? "jumpw" : "cheer"); } }); fw.start(1.6); cf.rain(3); at2.flashes(.2); SND.cheer(); SND.clap(60); SND.fanfare(); });
     at(t + 4000, () => fw.salvo(12));
     at(t + 13000, done);
   });

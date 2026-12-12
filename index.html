@@ -622,6 +622,24 @@ body{overscroll-behavior-y:contain;padding-left:env(safe-area-inset-left);paddin
 #tools [data-a="sel"]{position:relative}
 #tools [data-a="sel"].has{animation:pickpulse 1.6s ease-in-out infinite}
 @keyframes pickpulse{50%{box-shadow:0 0 0 4px rgba(26,162,81,.45)}}
+
+/* winners: 1st jumps with arms up, 2nd and 3rd raise their arms */
+.runner.jumpw .armL{transform:rotate(122deg)}.runner.jumpw .armR{transform:rotate(-122deg)}
+.runner.jumpw .armL,.runner.jumpw .armR{animation:armpump .6s ease-in-out infinite}
+.runner.jumpw .armR{animation-name:armpumpR}
+.runner.jumpw .bod{animation:jumpw .6s cubic-bezier(.33,0,.4,1) infinite}
+.runner.jumpw .sh{animation:jumpsh .6s cubic-bezier(.33,0,.4,1) infinite}
+@keyframes jumpw{0%,100%{transform:translateY(0) scale(1.04,.94)}12%{transform:translateY(0) scale(1,1)}50%{transform:translateY(-30%) scale(.97,1.04)}88%{transform:translateY(0) scale(1,1)}}
+@keyframes jumpsh{0%,100%{transform:scale(1);opacity:.6}50%{transform:scale(.55);opacity:.25}}
+@keyframes armpump{0%,100%{transform:rotate(112deg)}50%{transform:rotate(135deg)}}
+@keyframes armpumpR{0%,100%{transform:rotate(-112deg)}50%{transform:rotate(-135deg)}}
+.hfruit .armL,.hfruit .armR{transition:transform .5s}
+.hfruit .armL{transform-origin:22px 58px;transform:rotate(120deg)}.hfruit .armR{transform-origin:78px 58px;transform:rotate(-120deg)}
+.hcard.h2 .hfruit,.hcard.h3 .hfruit{animation:none}
+.hcard.h1 .hfruit{animation:hjump .62s cubic-bezier(.33,0,.4,1) infinite}
+.hcard.h1 .hfruit .armL{animation:armpump .62s ease-in-out infinite}.hcard.h1 .hfruit .armR{animation:armpumpR .62s ease-in-out infinite}
+@keyframes hjump{0%,100%{transform:translateY(0) scale(1.04,.95)}12%{transform:translateY(0)}50%{transform:translateY(-3.2vh) scale(.97,1.04)}88%{transform:translateY(0)}}
+@media (prefers-reduced-motion:reduce){.runner.jumpw .bod,.hcard.h1 .hfruit{animation:none!important}}
 </style>
 <div class="sheet" id="sheet"></div>
 <div class="ov" id="ov"><div class="dlg" id="dlg"></div></div>
