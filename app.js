@@ -1766,19 +1766,42 @@ async function restore() {
   try { d = JSON.parse(await f.text()); if (d.format === "qt-backup" && window.convertQT) d = window.convertQT(d, R.FRUITS.map(x => x.k)); if (d.app !== "noor-tracker") throw 0; } catch (e) { return toast("That isn't a tracker backup file."); }
   const nc = Object.keys(d.classes || {}).length, np = Object.keys(d.pupils || {}).length, nl = sum(Object.values(d.pupils || {}).map(p => (p.log || []).length)), nt = sum(Object.values(d.pupils || {}).map(p => (p.tests || []).length));
   const exC = Object.keys(d.classes || {}).filter(id => A.classes[id]).length;
-  const r = await dialog(`<h2>Restore preview</h2><p>Backup from <b>${esc(new Date(d.at).toLocaleString("en-GB"))}</b>${d.from === "qt-backup" ? " (from the earlier tracker, converted)" : ""}:</p><ul><li>${nc} classes (${exC} already here)</li><li>${np} pupils, ${nt} results, ${nl} points awards</li><li>${Object.values(d.roles || {}).filter(r => r.role === "teacher").length} teacher logins${d.cred && Object.keys(d.cred).length ? `, ${Object.keys(d.cred).length} parent logins (same emails and passwords)` : ""}</li><li>Setup and settings</li></ul><p>Nothing is ever deleted. Choose how to treat records that already exist:</p>
-   <div class="row"><button class="btn p" data-v="add">Add back missing only</button><button class="btn o" data-v="over">Overwrite matching</button><button class="btn" data-v="x">Cancel</button></div>`);
-  if (r.v !== "add" && r.v !== "over") return; const over = r.v === "over"; let n = 0;
+  const r = await dialog(`<h2>Restore preview</h2><p>Backup from <b>${esc(new Date(d.at).toLocaleString("en-GB"))}</b>${d.from === "qt-backup" ? " (from the earlier tracker, converted)" : ""}:</p><ul><li>${nc} classes (${exC} already here)</li><li>${np} pupils, ${nt} results, ${nl} points awards</li><li>${Object.values(d.roles || {}).filter(r => r.role === "teacher").length} teacher logins${d.cred && Object.keys(d.cred).length ? `, ${Object.keys(d.cred).length} parent logins (same emails and passwords)` : ""}</li><li>Setup and settings</li></ul><p>Nothing is deleted unless you choose to at the end. Choose how to treat records that already exist:</p>
+   <h3 style="margin:10px 0 4px">Classes to restore</h3><div class="row" style="gap:8px;margin-bottom:6px"><button class="btn sm" type="button" data-xa="1">Tick all</button><button class="btn sm" type="button" data-xa="0">Untick all</button></div>
+   <div class="xclist">${Object.entries(d.classes || {}).sort((x, y) => (x[1].name || "").localeCompare(y[1].name || "")).map(([id, c]) => `<label class="sw"><input type="checkbox" name="c_${esc(id)}" checked> ${esc(c.name || "Class")}${A.classes[id] ? "" : " <small>(new)</small>"}</label>`).join("")}</div>
+   <p class="muted">Classes that aren't ticked are not restored. Afterwards you'll be asked whether to delete any classes here (and in the SchoolTilaawah league) that weren't ticked.</p>
+   <div class="row"><button class="btn p" data-v="add">Add back missing only</button><button class="btn o" data-v="over">Overwrite matching</button><button class="btn" data-v="x">Cancel</button></div>`, dl => dl.addEventListener("click", e => { const b = e.target.closest("[data-xa]"); if (b) dl.querySelectorAll(".xclist input").forEach(i => i.checked = b.dataset.xa === "1"); }));
+  if (r.v !== "add" && r.v !== "over") return;
+  const keep = new Set(Object.keys(d.classes || {}).filter(id => r.form["c_" + id]));
+  if (!keep.size) return toast("Tick at least one class."); const over = r.v === "over"; let n = 0;
   const put = async (path, data) => { const ex = (await A.db.doc(path).get()).exists; if (!ex || over) { await A.db.doc(path).set(data); n++; } };
   try {
-    for (const [id, c] of Object.entries(d.classes || {})) { const { id: _, ...rest } = c; await put("classes/" + id, rest); }
-    for (const [id, p] of Object.entries(d.pupils || {})) { const { id: _, ...rest } = p; await put("pupils/" + id, rest); }
-    for (const [id, c] of Object.entries(d.cred || {})) await put("cred/" + id, c);
+    for (const [id, c] of Object.entries(d.classes || {})) { if (!keep.has(id)) continue; const { id: _, ...rest } = c; await put("classes/" + id, rest); }
+    for (const [id, p] of Object.entries(d.pupils || {})) { if (!keep.has(p.cid)) continue; const { id: _, ...rest } = p; await put("pupils/" + id, rest); }
+    for (const [id, c] of Object.entries(d.cred || {})) if (keep.has(d.pupils?.[id]?.cid)) await put("cred/" + id, c);
     for (const [id, r] of Object.entries(d.roles || {})) if (r.role !== "owner") await put("roles/" + id, r);
     if (d.setup) await put("cfg/setup", d.setup); if (d.settings) await put("adm/settings", d.settings);
     if (d.brand) await put("pub/brand", d.brand);
     toast(`Restored ${n} records.`, 4000);
+    await pruneUnticked(keep, Object.entries(d.classes || {}).filter(([id]) => keep.has(id)).map(([, c]) => c.name || ""));
   } catch (e) { dbErr(e); }
+}
+
+// after a restore: offer to delete the classes that weren't ticked — here (after saving a safety backup of them) and in the SchoolTilaawah league
+async function pruneUnticked(keep, keepNames) {
+  const gone = Object.values(A.classes).filter(c => !keep.has(c.id)).sort((a, b) => (a.name || "").localeCompare(b.name || ""));
+  if (gone.length) {
+    const r = await dialog(`<h2>Delete the classes that weren't ticked?</h2><p>These Fruitful Deeds classes weren't ticked in the restore. Tick the ones to <b>delete, with all their pupils, results and points</b>. A backup file of them is saved first, just in case.</p>
+      <div class="xclist">${gone.map(c => `<label class="sw"><input type="checkbox" name="g_${esc(c.id)}" checked> ${esc(c.name || "Class")}</label>`).join("")}</div>
+      <div class="row" style="margin-top:14px"><button class="btn r" data-v="del">🗑 Delete the ticked classes</button><button class="btn" data-v="x">Keep them all</button></div>`);
+    const ids = r.v === "del" ? gone.filter(c => r.form["g_" + c.id]).map(c => c.id) : [];
+    if (ids.length) {
+      await masterExport(true, ids);   // safety backup of exactly what is about to be deleted
+      for (const cid of ids) { for (const p of await classPupils(cid)) { await A.db.doc("pupils/" + p.id).delete().catch(() => { }); await A.db.doc("cred/" + p.id).delete().catch(() => { }); await A.db.doc("pv/" + p.id).delete().catch(() => { }); } await A.db.doc("classes/" + cid).delete().catch(dbErr); }
+      toast(`${ids.length} class${ids.length === 1 ? "" : "es"} deleted (a backup of them was saved).`, 5000);
+    }
+  }
+  if (window.TILAAWAH_READING?.pruneLeague) await window.TILAAWAH_READING.pruneLeague(keep, keepNames);
 }
 
 // ---------- PARENT VIEW ----------

@@ -372,6 +372,35 @@
   }
 
   const TLICON = `<svg viewBox="0 0 24 24"><rect x="1" y="1" width="22" height="22" rx="5" fill="#1d3461"/><rect x="2.6" y="2.6" width="18.8" height="18.8" rx="3.6" fill="none" stroke="#e0b040" stroke-width=".7" opacity=".8"/><text x="12" y="15.6" text-anchor="middle" font-family="Amiri,'Traditional Arabic',serif" font-weight="700" font-size="10.5" fill="#f2c94c" direction="rtl">تلاوة</text></svg>`;   // flat version of the SchoolTilaawah app icon
+  // after a Fruitful Deeds restore: delete the SchoolTilaawah league classes that don't go with a ticked class (asks first)
+  async function pruneLeague(keep, keepNames) {
+    const app = A(), names = new Set((keepNames || []).map(norm));
+    const ask = await app.dialog(`<h2>Tidy the SchoolTilaawah league too?</h2><p>The league may have classes that weren't ticked in the restore. Check now and choose which to delete from SchoolTilaawah?</p><div class="row" style="margin-top:14px"><button class="btn p" data-v="y">Check the league</button><button class="btn" data-v="x">Not now</button></div>`);
+    if (ask.v !== 'y') return;
+    try {
+      if (!S?.rt && !await signInBox()) return;
+      const Sc = await findSchool(true), extra = Sc.classes.filter((c) => { const tc = trackerClassOf(c); return !((tc && keep.has(tc)) || (c.fd && keep.has(c.fd)) || names.has(norm(c.name))); });
+      if (!extra.length) return app.toast('The SchoolTilaawah league only has the ticked classes. Nothing to delete.', 4000);
+      const r = await app.dialog(`<h2>Delete these from SchoolTilaawah?</h2><p>These league classes don't go with any class you ticked. Tick the ones to delete: each goes with its pupils, QR code and league, for everyone. This cannot be undone.</p>
+        <div class="xclist">${extra.map((c) => `<label class="sw"><input type="checkbox" name="t_${esc(c.id)}" checked> ${esc(c.name || 'Class')}${c.teacher ? ' <small>· ' + esc(c.teacher) + '</small>' : ''}</label>`).join('')}</div>
+        <div class="row" style="margin-top:14px"><button class="btn r" data-v="del">🗑 Delete the ticked classes</button><button class="btn" data-v="x">Keep them</button></div>`);
+      if (r.v !== 'del') return;
+      let ok = 0; const no = [];
+      for (const c of extra) { if (!r.form['t_' + c.id]) continue; const res = await delTlClass(c.id, c.sid, c.name || 'Class'); if (res === 'ok') ok++; else no.push(c.name || 'Class'); }
+      forget();
+      app.toast(`${ok} SchoolTilaawah class${ok === 1 ? '' : 'es'} deleted.${no.length ? ` Not deleted (made by another teacher account): ${no.join(', ')}.` : ''}`, 7000);
+    } catch (e) { if (!await retry(e, () => pruneLeague(keep, keepNames))) app.toast(e.message, 6000); }
+  }
+  // delete one SchoolTilaawah class (only if this account made it, so nothing is half-deleted)
+  async function delTlClass(cid, sid) {
+    let cd = null; try { cd = obj(await fs('GET', `/classes/${cid}`)); } catch (e) { if (e.code !== 404) throw e; }
+    if (cd && cd.owner && S?.uid && cd.owner !== S.uid) return 'notowner';
+    for (const k of await list(`/classes/${cid}/students`).catch(() => [])) await delOk(`/classes/${cid}/students/${k.id}`);
+    if (sid) await delOk(`/schools/${sid}/classes/${cid}`); await delOk(`/classes/${cid}`);
+    const map = getMap(); for (const k in map) if (map[k] === cid) delete map[k]; setMap(map);
+    return 'ok';
+  }
+
   // ---------- Admin (owner only): the SchoolTilaawah league's classes, each with a delete button ----------
   function adminCard(el) {
     const head = `<h3>🏆 SchoolTilaawah league classes</h3><p class="muted">Every class in the SchoolTilaawah league for ${esc(TL.school)}. Deleting a class removes it, its pupils, its QR code and its league from SchoolTilaawah for everyone. Your Fruitful Deeds classes and pupils are not changed.</p>`;
@@ -409,5 +438,5 @@
     });
   }
   setInterval(button, 1500); addEventListener('load', () => setTimeout(button, 800));
-  window.TILAAWAH_READING = { open, classLeague, schoolLeague, adminCard };
+  window.TILAAWAH_READING = { open, classLeague, schoolLeague, adminCard, pruneLeague };
 })();
