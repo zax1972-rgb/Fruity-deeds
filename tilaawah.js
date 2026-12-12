@@ -245,12 +245,15 @@
         await delOk(`/classes/${cid}/students/${kid}`); forget(); app.toast(`${name} deleted.`); }
       else { const [cid, sid, ...n] = b.dataset.dc.split('|'), name = n.join('|');
         if (!await sure(`Delete the class ${name}?`, `This deletes <b>${esc(name)}</b> from SchoolTilaawah: every pupil in it, its QR code and its league, for everyone. Your Fruitful Deeds class and pupils are not changed. This cannot be undone.`, 'Delete the class')) return true;
+        // check first who made the class, so nothing is half-deleted
+        let cd = null; try { cd = obj(await fs('GET', `/classes/${cid}`)); } catch (e2) { if (e2.code !== 404) throw e2; }
+        if (cd && cd.owner && S?.uid && cd.owner !== S.uid) { await A().dialog(`<h2>Can't delete ${esc(name)}</h2><p>This class was made with a <b>different SchoolTilaawah teacher account</b> from the one signed in here (<b>${esc(S.email || '')}</b>). Only the account that made a class can delete it.</p><p>Sign in to SchoolTilaawah with the account that made it (an older or personal email, perhaps) and delete it from <b>Teacher</b> there, or ask Claude to help find that account.</p><div class="row" style="margin-top:14px"><button class="btn" data-v="x">OK</button></div>`); return true; }
         app.toast(`Deleting ${name}…`, 8000);
         for (const k of await list(`/classes/${cid}/students`).catch(() => [])) await delOk(`/classes/${cid}/students/${k.id}`);
         if (sid) await delOk(`/schools/${sid}/classes/${cid}`); await delOk(`/classes/${cid}`);
         const map = getMap(); for (const k in map) if (map[k] === cid) delete map[k]; setMap(map); forget(); app.toast(`${name} deleted.`); }
       await redraw();
-    } catch (err) { app.toast(err.code === 403 ? 'Not allowed: only the teacher who made this class can delete it.' : err.message, 6000); }
+    } catch (err) { await A().dialog(`<h2>It couldn't be deleted</h2><p>${esc(err.code === 403 ? 'SchoolTilaawah said “not allowed”: only the teacher account that made this class (or the madrasah) can delete it.' : err.message)}</p><p class="muted">Signed in to SchoolTilaawah as ${esc(S?.email || '')}${err.code ? ' · code ' + err.code : ''}</p><div class="row" style="margin-top:14px"><button class="btn" data-v="x">OK</button></div>`); forget(); try { await redraw(); } catch (e3) { } }
     return true;
   }
   function classTable(c, kids, at) {
