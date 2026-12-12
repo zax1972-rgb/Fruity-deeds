@@ -231,9 +231,31 @@
     for (const id in map) if (map[id] === c.id && cls[id]) return id;
     return Object.keys(cls).find((id) => norm(cls[id].name) === norm(c.name)) || null;
   }
+  // ---------- deleting a class or a pupil from SchoolTilaawah (after confirming), like the app's own league ----------
+  const BIN = (a, v, t) => `<button class="lgDel" data-${a}="${esc(v)}" title="${esc(t)}" aria-label="${esc(t)}"><svg viewBox="0 0 24 24"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 12a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-12M9 7V4h6v3" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></button>`;
+  const delOk = (p) => fs('DELETE', p).catch((e) => { if (e.code !== 404) throw e; });
+  const forget = () => { for (const k in CACHE) delete CACHE[k]; SCH.v = null; };
+  async function sure(title, msg, yes) { const r = await A().dialog(`<h2>${esc(title)}</h2><p>${msg}</p><div class="row" style="margin-top:14px"><button class="btn r" data-v="y">${esc(yes)}</button><button class="btn" data-v="x">Cancel</button></div>`); return r.v === 'y'; }
+  async function binClick(e, redraw) {
+    const b = e.target.closest('[data-dk],[data-dc]'); if (!b) return false;
+    e.stopPropagation(); const app = A();
+    try {
+      if (b.dataset.dk) { const [cid, kid, ...n] = b.dataset.dk.split('|'), name = n.join('|');
+        if (!await sure(`Delete ${name}?`, `<b>${esc(name)}</b> will be removed from this SchoolTilaawah class and its league. Their phone leaves the class. This cannot be undone.`, 'Delete')) return true;
+        await delOk(`/classes/${cid}/students/${kid}`); forget(); app.toast(`${name} deleted.`); }
+      else { const [cid, sid, ...n] = b.dataset.dc.split('|'), name = n.join('|');
+        if (!await sure(`Delete the class ${name}?`, `This deletes <b>${esc(name)}</b> from SchoolTilaawah: every pupil in it, its QR code and its league, for everyone. Your Fruitful Deeds class and pupils are not changed. This cannot be undone.`, 'Delete the class')) return true;
+        app.toast(`Deleting ${name}…`, 8000);
+        for (const k of await list(`/classes/${cid}/students`).catch(() => [])) await delOk(`/classes/${cid}/students/${k.id}`);
+        if (sid) await delOk(`/schools/${sid}/classes/${cid}`); await delOk(`/classes/${cid}`);
+        const map = getMap(); for (const k in map) if (map[k] === cid) delete map[k]; setMap(map); forget(); app.toast(`${name} deleted.`); }
+      await redraw();
+    } catch (err) { app.toast(err.code === 403 ? 'Not allowed: only the teacher who made this class can delete it.' : err.message, 6000); }
+    return true;
+  }
   function classTable(c, kids, at) {
     const m = monKey(), key = LG.tab === 't' ? 'rd' : 'mem', joined = kids.filter((k) => !k.teacher);
-    const rows = kids.map((k) => ({ n: k.name || '', v: k.m === m ? (k[key] || 0) : 0, on: !!k.dev, t: !!k.teacher, f: k.fruit })).sort((a, b) => b.v - a.v || a.n.localeCompare(b.n));
+    const rows = kids.map((k) => ({ n: k.name || '', v: k.m === m ? (k[key] || 0) : 0, on: !!k.dev, t: !!k.teacher, f: k.fruit, del: !k.fdOnly && !k.teacher && c.id && !String(c.id).startsWith('fd:') ? `${c.id}|${k.id}|${k.name || ''}` : '' })).sort((a, b) => b.v - a.v || a.n.localeCompare(b.n));
     const logo = document.getElementById('logoimg')?.src || '';
     return `${c.msg ? `<div class="lgMsg"><p>${esc(c.msg).replace(/\n/g, '<br>')}</p>${c.teacher ? `<p class="lgBy">${esc(c.teacher)}</p>` : ''}<p class="dt">${new Date(c.msgT || Date.now()).toLocaleDateString('en-GB', { month: 'short', day: 'numeric', year: 'numeric' })}</p></div><hr class="lgHr">` : ''}
       <div class="lgTitle"><h2>${logo ? `<img class="lgLogo" src="${esc(logo)}" alt="">` : ''}${esc(c.name || 'Class')}</h2>${CNT(joined.length)}</div>
@@ -241,15 +263,15 @@
       <div class="lgTot"><span>Class total this month</span><b>${fmtRd(kids.reduce((a, k) => a + (k.m === m ? k.rd || 0 : 0), 0))}</b><b>${kids.reduce((a, k) => a + (k.m === m ? k.mem || 0 : 0), 0)} <small>āyāt memorised</small></b></div>
       <div class="lgTabs"><button data-lt="t" class="${LG.tab === 't' ? 'on' : ''}">Reading time</button><button data-lt="m" class="${LG.tab === 'm' ? 'on' : ''}">Memorised</button></div>
       <table class="lgT"><thead><tr><th>Pos</th><th>Name</th><th>${LG.tab === 't' ? 'Time' : 'Āyāt'}</th></tr></thead><tbody>
-      ${rows.map((r, i) => `<tr><td class="pos">${i < 3 && r.v ? medal(i + 1) : i + 1}</td><td class="who"><div class="whow">${avatar(r.n, r.f)}<span class="nm">${esc(r.n)}${r.t ? ' <span class="tBadge">teacher</span>' : ''}</span></div></td>
+      ${rows.map((r, i) => `<tr><td class="pos">${i < 3 && r.v ? medal(i + 1) : i + 1}</td><td class="who"><div class="whow">${avatar(r.n, r.f)}<span class="nm">${esc(r.n)}${r.t ? ' <span class="tBadge">teacher</span>' : ''}</span>${r.del ? BIN('dk', r.del, 'Delete ' + r.n) : ''}</div></td>
         <td class="v">${LG.tab === 't' ? fmtRd(r.v) : `${r.v} <small>āyāt</small>`}</td></tr>`).join('') || '<tr><td colspan="3" class="note">Nobody yet this month.</td></tr>'}</tbody></table>`;
   }
   function schoolTable(S, all, at) {
     const m = monKey(), key = LG.tab === 't' ? 'rd' : 'mem', val = (k) => (k.m === m ? (k[key] || 0) : 0), byC = LG.sv === 'c';
     const rows = byC
       ? S.classes.map((c) => { const ks = all[c.id] || [], j = ks.filter((k) => !k.teacher).length, tot = ks.reduce((a, k) => a + val(k), 0), avg = j ? Math.round(tot / j) : 0;
-          return { id: c.id, n: c.name || 'Class', sub: `${c.teacher ? c.teacher + ' · ' : ''}${j} pupil${j === 1 ? '' : 's'} · ${LG.tab === 't' ? `${avg} min` : `${avg} āyāt`} each on average`, v: tot }; })
-      : S.classes.flatMap((c) => (all[c.id] || []).filter((k) => !k.teacher).map((k) => ({ n: k.name || '', sub: c.name, v: val(k), f: k.fruit })));
+          return { id: c.id, del: c.id.startsWith('fd:') ? '' : `${c.id}|${c.sid || ''}|${c.name || 'Class'}`, n: c.name || 'Class', sub: `${c.teacher ? c.teacher + ' · ' : ''}${j} pupil${j === 1 ? '' : 's'} · ${LG.tab === 't' ? `${avg} min` : `${avg} āyāt`} each on average`, v: tot }; })
+      : S.classes.flatMap((c) => (all[c.id] || []).filter((k) => !k.teacher).map((k) => ({ n: k.name || '', sub: c.name, v: val(k), f: k.fruit, kd: !k.fdOnly && !c.id.startsWith('fd:') ? `${c.id}|${k.id}|${k.name || ''}` : '' })));
     rows.sort((a, b) => b.v - a.v || a.n.localeCompare(b.n));
     const pupils = S.classes.reduce((a, c) => a + (all[c.id] || []).filter((k) => !k.teacher).length, 0), logo = S.logo || document.getElementById('logoimg')?.src || '';
     return `<div class="lgTitle"><h2>${logo ? `<img class="lgLogo" src="${esc(logo)}" alt="">` : ''}${esc(S.name || 'Whole school')}</h2>${CNT(pupils)}</div>
@@ -257,7 +279,7 @@
       <div class="lgTabs"><button data-sv="c" class="${byC ? 'on' : ''}">Classes</button><button data-sv="p" class="${byC ? '' : 'on'}">Pupils</button></div>
       <div class="lgTabs sm"><button data-lt="t" class="${LG.tab === 't' ? 'on' : ''}">Reading time</button><button data-lt="m" class="${LG.tab === 'm' ? 'on' : ''}">Memorised</button></div>
       <table class="lgT"><thead><tr><th>Pos</th><th>${byC ? 'Class' : 'Name'}</th><th>${byC ? 'Class total' : LG.tab === 't' ? 'Time' : 'Āyāt'}</th></tr></thead><tbody>
-      ${rows.map((r, i) => `<tr class="${r.id ? 'clk' : ''}"${r.id ? ` data-cl="${esc(r.id)}" title="See the pupils"` : ''}><td class="pos">${i < 3 && r.v ? medal(i + 1) : i + 1}</td><td class="who"><div class="whow">${r.id ? `<span class="av" style="background:${col(r.n)}">${esc(ini(r.n))}</span>` : avatar(r.n, r.f)}<span class="nm">${esc(r.n)}<span class="sub">${esc(r.sub)}</span></span></div></td>
+      ${rows.map((r, i) => `<tr class="${r.id ? 'clk' : ''}"${r.id ? ` data-cl="${esc(r.id)}" title="See the pupils"` : ''}><td class="pos">${i < 3 && r.v ? medal(i + 1) : i + 1}</td><td class="who"><div class="whow">${r.id ? `<span class="av" style="background:${col(r.n)}">${esc(ini(r.n))}</span>` : avatar(r.n, r.f)}<span class="nm">${esc(r.n)}<span class="sub">${esc(r.sub)}</span></span>${r.del ? BIN('dc', r.del, 'Delete the class ' + r.n) : r.kd ? BIN('dk', r.kd, 'Delete ' + r.n) : ''}</div></td>
         <td class="v">${LG.tab === 't' ? fmtRd(r.v) : `${r.v} <small>āyāt</small>`}</td></tr>`).join('') || '<tr><td colspan="3" class="note">Nobody yet this month.</td></tr>'}</tbody></table>
       ${byC ? '<p class="note">Classes are ranked by their total for the month — everyone in the class added together. Under each class is the average for each pupil. Tap a class to see its pupils.</p>' : ''}`;
   }
@@ -279,6 +301,7 @@
   // which SchoolTilaawah class goes with the tracker class that is open: same name, or the teacher picks it once
   async function pickClass(Sc, force) {
     const app = A(), fd = app.classes?.[app.cid], map = getMap();
+    const imp = Sc.classes.find((c) => c.fd && c.fd === app.cid && !map['!' + app.cid]); if (!force && imp) return imp.id;
     if (!force && map[app.cid] && Sc.classes.some((c) => c.id === map[app.cid])) return map[app.cid];
     const n = norm(fd?.name), hit = !force && (Sc.classes.find((c) => c.fd && c.fd === app.cid) || Sc.classes.find((c) => norm(c.name) === n) || Sc.classes.find((c) => n && (norm(c.name).includes(n) || n.includes(norm(c.name)))));
     if (hit) return hit.id;
@@ -286,7 +309,7 @@
       <select name="c" style="width:100%">${Sc.classes.slice().sort((a, b) => (a.name || '').localeCompare(b.name || '')).map((c) => `<option value="${esc(c.id)}"${map[app.cid] === c.id ? ' selected' : ''}>${esc(c.name || c.id)}${c.teacher ? ' · ' + esc(c.teacher) : ''}</option>`).join('')}</select>
       <div class="row" style="margin-top:14px"><button class="btn p" data-v="ok">Show the league</button><button class="btn" data-v="x">Cancel</button></div>`);
     if (r.v !== 'ok' || !r.form.c) return null;
-    map[app.cid] = r.form.c; setMap(map); return r.form.c;
+    map[app.cid] = r.form.c; map['!' + app.cid] = 1; setMap(map); return r.form.c;
   }
   async function classLeague(force, cidIn) {
     const app = A(); if (!app?.db || !await needSignIn()) return;
@@ -301,6 +324,7 @@
       await draw(force);
       O.ov.querySelector('.lgRef').onclick = () => school(true).then(() => draw(true)).catch((e) => app.toast(e.message, 4000));
       O.body.onclick = async (e) => {
+        if (await binClick(e, () => draw(true))) return;
         const t = e.target.closest('[data-lt]'); if (t) { LG.tab = t.dataset.lt; return draw(); }
         if (e.target.closest('[data-sc]')) { O.close(); return schoolLeague(); }
         if (e.target.closest('[data-ch]')) { const n = await pickClass(Sc, true); if (n) { O.close(); classLeague(false, n); } }
@@ -328,7 +352,8 @@
       };
       await draw();
       O.ov.querySelector('.lgRef').onclick = async () => { try { D = await load(true); draw(); } catch (e) { app.toast(e.message, 4000); } };
-      O.body.onclick = (e) => {
+      O.body.onclick = async (e) => {
+        if (e.target.closest('[data-dk],[data-dc]')) { await binClick(e, async () => { D = await load(true); draw(); }); return; }
         const t = e.target.closest('[data-lt]'), v = e.target.closest('[data-sv]'), c = e.target.closest('[data-cl]');
         if (t) { LG.tab = t.dataset.lt; return draw(); }
         if (v) { LG.sv = v.dataset.sv; return draw(); }

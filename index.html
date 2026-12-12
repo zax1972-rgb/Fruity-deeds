@@ -728,6 +728,8 @@ body.fs #nhelp{display:none}
 .tiles.mini .plane{display:none}
 @media (prefers-reduced-motion:reduce){.tile .plane{animation:none;transform:none;left:auto;right:6%}.tile .plane *{animation:none!important}}
 #tlLgOv .lgT thead{display:table-header-group}#tlLgOv .lgT tbody{display:table-row-group}#tlLgOv .lgT tr{display:table-row}#tlLgOv .lgT td,#tlLgOv .lgT th{display:table-cell}
+#tlLgOv .lgDel{flex:none;display:inline-grid;place-items:center;width:30px;height:30px;margin-inline-start:6px;border:0;border-radius:8px;background:transparent;color:#b42318;cursor:pointer;opacity:.7;padding:0}#tlLgOv .lgDel:hover{opacity:1;background:#fde8e6}#tlLgOv .lgDel svg{width:18px;height:18px}
+body:has(#tlLgOv) #ov{z-index:3500}body:has(#tlLgOv) .toast,body:has(#tlLgOv) #toast{z-index:3600}
 </style>
 <div class="sheet" id="sheet"></div>
 <div class="ov" id="ov"><div class="dlg" id="dlg"></div></div>
