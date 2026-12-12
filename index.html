@@ -643,6 +643,35 @@ body{overscroll-behavior-y:contain;padding-left:env(safe-area-inset-left);paddin
 .hcard.h1 .hfruit .armL{animation:armpump .62s ease-in-out infinite}.hcard.h1 .hfruit .armR{animation:armpumpR .62s ease-in-out infinite}
 @keyframes hjump{0%,100%{transform:translateY(0) scale(1.04,.95)}12%{transform:translateY(0)}50%{transform:translateY(-3.2vh) scale(.97,1.04)}88%{transform:translateY(0)}}
 @media (prefers-reduced-motion:reduce){.runner.jumpw .bod,.hcard.h1 .hfruit{animation:none!important}}
+/* Help (?) button and labels */
+#nhelp{flex:none;width:40px;height:40px;border:0;border-radius:50%;background:#fff;color:#7b2fbe;font:900 24px/40px "Baloo 2",sans-serif;box-shadow:0 2px 8px rgba(0,0,0,.2),inset 0 0 0 2px rgba(123,47,190,.25);cursor:pointer;padding:0;transition:transform .15s}
+#nhelp:hover{transform:scale(1.08)}
+body.fs #nhelp{display:none}
+@media(max-width:900px){#nhelp{order:3;width:38px;height:38px;line-height:38px;font-size:22px}}
+#helpov{position:fixed;inset:0;z-index:9500;pointer-events:none}
+#helpov .hlback{position:absolute;inset:0;background:rgba(20,8,40,.35);pointer-events:auto}
+#helpov .hlring{position:fixed;border:3px solid #ffd21f;border-radius:12px;box-shadow:0 0 0 2px rgba(0,0,0,.25),0 0 14px rgba(255,210,31,.7);pointer-events:auto;cursor:pointer;transition:box-shadow .15s}
+#helpov .hlring b{position:absolute;top:-12px;left:-12px;min-width:24px;height:24px;padding:0 5px;border-radius:12px;background:#7b2fbe;color:#fff;font:800 13px/24px "Baloo 2",sans-serif;text-align:center;box-shadow:0 2px 6px rgba(0,0,0,.35);border:2px solid #fff}
+#helpov .hlring.hot{border-color:#1aa251;box-shadow:0 0 0 4px rgba(26,162,81,.45),0 0 22px rgba(26,162,81,.8);z-index:2}
+#helpov .hlring.hot b{background:#1aa251}
+#helpov .hlpanel{position:fixed;right:12px;top:80px;bottom:12px;width:min(380px,calc(100vw - 24px));background:#fff;color:#2a1840;border-radius:20px;box-shadow:0 18px 50px rgba(0,0,0,.4);pointer-events:auto;display:flex;flex-direction:column;overflow:hidden;font-size:14.5px}
+.hlhd{display:flex;align-items:center;gap:8px;padding:12px 14px;background:linear-gradient(100deg,#7b2fbe,#ef5a8f);color:#fff}.hlhd h3{margin:0;flex:1;font-size:19px;color:#fff}
+.hlx{border:0;background:rgba(255,255,255,.25);color:#fff;width:34px;height:34px;border-radius:50%;font-size:16px;cursor:pointer}
+.hlintro{margin:10px 14px 0;color:#5a4a70}
+.hllist{list-style:none;margin:8px 0 0;padding:0 8px 8px;overflow-y:auto;flex:1}
+.hllist li{display:flex;gap:10px;padding:8px 6px;border-radius:12px;cursor:pointer;line-height:1.35}
+.hllist li:hover,.hllist li.hot{background:#f1e8fb}.hllist li.hot{box-shadow:inset 3px 0 0 #1aa251}
+.hllist li.off{opacity:.55;cursor:default}
+.hln{flex:none;width:26px;height:26px;border-radius:13px;background:#7b2fbe;color:#fff;font-weight:800;display:grid;place-items:center;font-size:13px}
+.hllist li.off .hln{background:#c8bcd8}
+.hlfoot{margin:0;padding:8px 14px 12px;font-size:12.5px;color:#7a6a90;border-top:1px solid #eee}
+@media(max-width:700px){#helpov .hlpanel{top:auto;left:8px;right:8px;width:auto;height:46vh;bottom:max(8px,env(safe-area-inset-bottom))}}
+.hlfirst{position:fixed;z-index:9400;display:flex;flex-direction:column;align-items:flex-end;pointer-events:none;animation:hlbob 1.4s ease-in-out infinite}
+.hlarrow{width:0;height:0;margin-right:10px;border-left:12px solid transparent;border-right:12px solid transparent;border-bottom:16px solid #ffd21f}
+.hlbub{pointer-events:auto;max-width:260px;background:#ffd21f;color:#3b2400;border-radius:16px;padding:10px 12px;font-size:14px;box-shadow:0 8px 24px rgba(0,0,0,.3)}
+.hlbub button{display:block;margin:8px 0 0 auto;border:0;border-radius:999px;background:#7b2fbe;color:#fff;font-weight:800;padding:5px 14px;cursor:pointer}
+@keyframes hlbob{50%{transform:translateY(5px)}}
+@media (prefers-reduced-motion:reduce){.hlfirst{animation:none}}
 </style>
 <div class="sheet" id="sheet"></div>
 <div class="ov" id="ov"><div class="dlg" id="dlg"></div></div>

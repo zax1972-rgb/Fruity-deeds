@@ -5,20 +5,14 @@
     addEventListener("load", () => navigator.serviceWorker.register("sw.js").catch(() => { }));
   }
 
-  // 2. "Install the app" icon in the banner (beside Back / Forward / Undo) when the browser says it can be installed.
+  // 2. Install support for the Admin page's "Install the app on this device" card.
   let deferred = null;
   const ICO = `<svg viewBox="0 0 24 24"><rect x="6" y="2.5" width="12" height="19" rx="2.6" fill="none" stroke="currentColor" stroke-width="2.2"/><path d="M12 7v7.5M8.8 11.5L12 14.7l3.2-3.2" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/><path d="M10.5 18.6h3" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>`;
   const standalone = () => matchMedia("(display-mode: standalone)").matches || navigator.standalone === true;
   const ios = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
   const drop = () => document.querySelectorAll(".installbtn,#ninst").forEach(b => b.remove());
-  const show = onTap => {
-    if (standalone() || document.querySelector("#ninst,.installbtn")) return;
-    const h = document.getElementById("hist");
-    const b = document.createElement("button");
-    if (h) { b.id = "ninst"; b.className = "inst-ico"; b.setAttribute("aria-label", "Install the app"); b.dataset.tip = "Install the app on this device"; b.title = "Install the app"; b.innerHTML = ICO; h.appendChild(b); }
-    else { b.className = "installbtn"; b.textContent = "📲 Install the app"; document.body.appendChild(b); }
-    b.onclick = onTap;
-  };
+  const show = () => { }; // the install button now lives only on the Admin page
+
   addEventListener("beforeinstallprompt", e => {
     e.preventDefault(); deferred = e;
     show(() => NI.run()); NI.onchange && NI.onchange();

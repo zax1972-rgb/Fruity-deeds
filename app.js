@@ -1421,6 +1421,135 @@ function renderSetup() {
 }
 
 // ---------- ADMIN ----------
+// ---------- Help: the ? button labels everything on the current page ----------
+const HELP = (() => {
+  const B = [
+    ["#nback", "Back", "Go back to the screen you were on before."],
+    ["#nfwd", "Forward", "Go forward again after pressing Back."],
+    ["#nundo", "Undo", "Takes back the last thing you did (points, tests, comments). Press again to undo the one before. Ctrl+Z also works."],
+    ["#nav [data-k=class]", "Class page", "The pupils' fruit tiles for giving points."],
+    ["#nav [data-k=tracker]", "Tracker", "One pupil's tests, memorisation target, comments and points log."],
+    ["#nav [data-k=overview]", "Overview", "Charts and a sortable table for the whole class, CSV download and student reports."],
+    ["#nav [data-k=setup]", "Setup", "Edit skills, behaviours, quick comments and this class's groups."],
+    ["#nav [data-k=admin]", "Admin", "Classes, teachers, parents, whole-school celebrations and certificates. Only admin teachers see it."],
+    ["#who", "Your account", "Change your password or sign out."],
+    ["#nhelp", "Help", "Shows these labels. Tap it on any page."]
+  ];
+  const P = {
+    class: { t: "Class page", i: "Give points to pupils for good work and behaviour. Each pupil is a fruit; their tile grows more colourful as their points rise.", s: [
+      ["#csel", "Choose a class", "Switch between your classes."],
+      ["[data-a=all]", "Whole class points", "Give the same skill or behaviour to every pupil present."],
+      ["[data-a=sel]", "Select several", "Tick pupils one by one, then give them all the same points. After picking pupils by their tile corners, the green number shows how many are picked — tap it to choose the behaviour."],
+      ["[data-a=wc]", "Whole-class mode", "Everyone starts ticked; untick the few who shouldn't get the points."],
+      ["[data-a=give]", "Give to ticked pupils", "Opens the skills and behaviours for the pupils you ticked."],
+      ["[data-a=grp]", "Reward this group", "Give points to everyone in the group tab you have open."],
+      ["[data-a=end]", "End of lesson", "The podium celebration for this lesson's top three, with crowns and fireworks."],
+      ["[data-a=hall]", "Hall display", "Today's top three in the whole school, live, for the hall screen."],
+      ["[data-a=fs]", "Full screen", "Hides the banner and fits every tile on the screen."],
+      ["[data-a=snd]", "Sounds", "Turn the sound effects on or off."],
+      ["#gtabs", "Groups", "Show the whole class or just one group. Make groups in Setup."],
+      ["corner", "Pick a pupil", "Tap the top-left corner of a tile to pick that pupil. Pick several, then tap the green Select button."],
+      [".tile .fr", "Pupil's fruit", "Tap the fruit to give this pupil points or open their tracker and profile."],
+      [".tile .ab", "Absent", "Mark the pupil absent for today so they aren't included in whole-class points."],
+      [".tile .pt", "Points", "The pupil's total points. Higher totals unlock patterned frames, bunting, mosques, a sun, rainbows and fireworks."],
+      [".tile .chips", "Reading", "Shows whether the pupil has read this week and how many weeks they have missed."],
+      ["#sheet .sk:not(.bad)", "Skills", "Tap a skill to add positive points."],
+      ["#sheet .sk.bad", "Behaviours to improve", "Tap a behaviour to take points away."],
+      ["#sheet .shb[data-go=tracker]", "Tracker button", "Open this pupil's tracker."],
+      ["#sheet .shb[data-go=profile]", "Profile button", "Open this pupil's profile."]
+    ] },
+    tracker: { t: "Tracker", i: "Record tests and follow one pupil's progress. Choose the pupil at the top.", s: [
+      ["#csel", "Choose a class", "Switch to another class."],
+      [".trk > div:first-child", "Choose a pupil", "Tap a pupil to show their tracker."],
+      ["#tp .card", "Pupil summary", "The pupil's points and how much of the Qur'an they have memorised."],
+      ["#clsprint", "Print or PDF", "Make a report for the class."],
+      ["#rwk", "Read this week", "Tick when the pupil has read this week."],
+      [".rtrk", "Also record", "Turn on Qaaidah, Bridge to Qur'an or Recitation tests for this pupil; only the ones switched on appear in the test menu."],
+      ["h3:Add a test result", "Add a test result", "Choose the test type; the last surah and verse (or page) are filled in for you. Give a grade and press Save."],
+      ["#tsave", "Save", "Saves the test result and gives the test points."],
+      ["h3:Memorisation target", "Memorisation target", "How many lines a week (or day) the pupil should learn, their goal, and their revision plan PDF."],
+      ["h3:Surahs already known", "Surahs already known", "Tick surahs the pupil knew before starting."],
+      ["h3:Teacher comments", "Comments", "Write notes about the pupil, and record what parents said."],
+      ["h3:Compared with the class average", "Compared with the class", "A chart of this pupil's points against the class average."],
+      ["h3:Points log", "Points log", "Every point given, by whom and when."]
+    ] },
+    overview: { t: "Overview", i: "How the whole class is doing.", s: [
+      [".ovk", "Key numbers", "Quick totals for the class."],
+      ["h3:Who read each week", "Who read each week", "Bars showing how many pupils read each week."],
+      ["h3:Scores across the class", "Scores across the class", "How the test grades are spread."],
+      ["h3:Reading, last 12 weeks", "Reading, last 12 weeks", "One square per pupil per week: green means they read."],
+      ["h3:Every student", "Every student", "Tap any column title to sort most to least; tap again for least to most."],
+      ["#ovshow", "Show", "Filter which pupils appear in the table."],
+      ["#csv", "Download CSV", "Save the table to open in Excel."],
+      ["#srep", "Student reports", "Make PDF reports for each pupil, including their 1st, 2nd and 3rd places."],
+      ["#upl", "Upload progress", "Bring in progress from a spreadsheet."]
+    ] },
+    setup: { t: "Setup", i: "Change the lists every teacher uses. Changes reach all teachers straight away.", s: [
+      ["h3:Skills (positive points)", "Skills and behaviours", "Edit the emoji, name and points of each skill and behaviour."],
+      ["h3:Quick comments", "Quick comments", "Ready-made comments for the tracker. Type one and press Add."],
+      ["h3:Groups for", "Groups", "Make groups for the class you have open, and choose who is in each."]
+    ] },
+    admin: { t: "Admin", i: "School-wide settings. Only admin teachers see this page.", s: [
+      ["h3:Whole-school celebrations", "Celebrations", "The end-of-week finale with the top three in the whole school, the hall display and certificates."],
+      ["#instcard", "Install the app", "Install Fruitful Deeds on this device."],
+      ["h3:Classes", "Classes", "Add classes, upload pupils, and add or list pupils."],
+      ["h3:Teachers and teaching assistants", "Teachers", "Add teachers and make some of them admins."],
+      ["h3:Parents", "Parents", "Make parent logins so parents can see their child's progress."],
+      ["h3:Points for tests", "Points for tests", "How many points each test grade gives."],
+      ["h3:Half-term targets", "Half-term targets", "Targets for each year group."],
+      ["h3:Holiday weeks", "Holiday weeks", "Weeks that don't count as 'not read'."],
+      ["h3:Master export and restore", "Export and restore", "Back up everything to a file, or restore from one."],
+      ["h3:Other computers", "Other computers", "The connection code for setting up the app on another computer."]
+    ] }
+  };
+  const find = sel => {
+    if (sel === "corner") { const t = [...document.querySelectorAll(".tiles:not(.mini) .tile .in")].find(e => e.getBoundingClientRect().width > 2); if (!t) return null;
+      return { getBoundingClientRect: () => { const r = t.getBoundingClientRect(), w = r.width * .24; return { left: r.left, top: r.top, width: w, height: w, right: r.left + w, bottom: r.top + w }; }, scrollIntoView: o => t.scrollIntoView(o) }; }
+    if (sel.startsWith("h3:")) { const t = sel.slice(3); const h = [...document.querySelectorAll("#view h3")].find(h => h.textContent.includes(t)); return h ? (h.closest(".card") || h) : null; }
+    return [...document.querySelectorAll(sel)].find(e => { const r = e.getBoundingClientRect(); return r.width > 2 && r.height > 2 && getComputedStyle(e).visibility !== "hidden"; }) || null;
+  };
+  let ov = null;
+  function close() { if (!ov) return; ov.remove(); ov = null; removeEventListener("scroll", place, true); removeEventListener("resize", place); }
+  function place() {
+    if (!ov) return;
+    ov.querySelectorAll(".hlring").forEach(r => { const e = r._el, b = e.getBoundingClientRect(), on = b.bottom > 0 && b.top < innerHeight && b.width;
+      r.style.cssText = `left:${b.left - 4}px;top:${b.top - 4}px;width:${b.width + 8}px;height:${b.height + 8}px;display:${on ? "block" : "none"}`; });
+  }
+  function open() {
+    if (ov) return close();
+    const k = A.parent ? null : (A.page || "class"), pg = P[k] || { t: "This page", i: "", s: [] };
+    const items = [...pg.s, ...B].map(([sel, t, d]) => ({ el: find(sel), t, d }));
+    let n = 0; items.forEach(x => { if (x.el) x.n = ++n; });
+    ov = document.createElement("div"); ov.id = "helpov";
+    ov.innerHTML = `<div class="hlback"></div>${items.filter(x => x.el).map(x => `<div class="hlring" data-n="${x.n}"><b>${x.n}</b></div>`).join("")}
+      <div class="hlpanel" role="dialog" aria-label="Help"><div class="hlhd"><h3>❓ ${esc(pg.t)}</h3><button class="hlx" aria-label="Close help">✕</button></div>
+      ${pg.i ? `<p class="hlintro">${esc(pg.i)}</p>` : ""}
+      <ol class="hllist">${items.map(x => `<li class="${x.el ? "" : "off"}" ${x.el ? `data-n="${x.n}"` : ""}><span class="hln">${x.el ? x.n : "•"}</span><div><b>${esc(x.t)}</b>${x.el ? "" : ` <small>(not on screen now)</small>`}<br>${esc(x.d)}</div></li>`).join("")}</ol>
+      <p class="hlfoot">Tap a number on the screen to read about it. Tap outside or press Esc to close.</p></div>`;
+    document.body.appendChild(ov);
+    const rings = [...ov.querySelectorAll(".hlring")];
+    rings.forEach((r, i) => r._el = items.filter(x => x.el)[i].el);
+    const hi = nn => { ov.querySelectorAll(".hot").forEach(e => e.classList.remove("hot")); if (!nn) return; ov.querySelectorAll(`[data-n="${nn}"]`).forEach(e => e.classList.add("hot")); };
+    ov.querySelector(".hlback").onclick = close; ov.querySelector(".hlx").onclick = close;
+    rings.forEach(r => r.onclick = () => { hi(r.dataset.n); const li = ov.querySelector(`li[data-n="${r.dataset.n}"]`); li && li.scrollIntoView({ block: "nearest", behavior: "smooth" }); });
+    ov.querySelectorAll("li[data-n]").forEach(li => { li.onmouseenter = () => hi(li.dataset.n); li.onclick = () => { hi(li.dataset.n); const r = rings.find(r => r.dataset.n === li.dataset.n); r && r._el.scrollIntoView({ block: "center", behavior: "smooth" }); }; });
+    place(); addEventListener("scroll", place, true); addEventListener("resize", place);
+    try { localStorage.setItem("noor.helpSeen", "1"); } catch (e) { } document.querySelector(".hlfirst")?.remove();
+  }
+  addEventListener("keydown", e => { if (e.key === "Escape" && ov) close(); });
+  const btn = document.createElement("button"); btn.id = "nhelp"; btn.setAttribute("aria-label", "Help"); btn.dataset.tip = "Help: what everything on this page does"; btn.textContent = "?";
+  btn.onclick = open; $("#banner").appendChild(btn);
+  // First time: an arrow points at the ? button.
+  let seen = false; try { seen = localStorage.getItem("noor.helpSeen") === "1"; } catch (e) { }
+  if (!seen) setTimeout(() => { if (document.querySelector(".hlfirst") || !btn.offsetWidth) return;
+    const f = document.createElement("div"); f.className = "hlfirst"; f.innerHTML = `<div class="hlarrow"></div><div class="hlbub"><b>New!</b> Tap <b>?</b> on any page to see what every button does.<button>Got it</button></div>`;
+    document.body.appendChild(f); const pos = () => { if (!f.isConnected) return clearInterval(iv); const b = btn.getBoundingClientRect(); f.style.display = b.width ? "" : "none"; f.style.top = (b.bottom + 6) + "px"; f.style.right = Math.max(8, innerWidth - b.right - 4) + "px"; f.querySelector(".hlarrow").style.marginRight = Math.max(4, b.width / 2 - 12 + (innerWidth - b.right - 4 < 8 ? (innerWidth - b.right - 4) - 8 : 0)) + "px"; }; const iv = setInterval(pos, 400); pos();
+    f.querySelector("button").onclick = () => { f.remove(); try { localStorage.setItem("noor.helpSeen", "1"); } catch (e) { } };
+  }, 2500);
+  return { open, close };
+})();
+A.help = HELP;
+
 // ---------- Admin: install the app on this device (website version only) ----------
 function instCard() {
   const I = window.NoorInstall; if (!I) return "";
