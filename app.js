@@ -554,12 +554,12 @@ function tileHTML(p, cr) {
   const v = pts(p), lv = R.levelOf(v), wx = wxOf(v), read = readThisWeek(p), wu = weeksUnread(p);
   const mood = v < 0 ? "gshake" : wu >= 2 ? "shake" : !read ? "bounce" : "";
   const top = v >= 200, nfw = v >= 300 ? Math.min(6, 1 + Math.floor((v - 300) / 50)) : 0;
-  let fw = ""; for (let i = 0; i < nfw; i++) fw += `<i class="fw" style="left:${8 + (i * 37) % 74}%;top:${10 + (i * 23) % 26}%;animation-delay:${(i * .43).toFixed(2)}s;width:${18 + (i % 3) * 8}%;height:auto;aspect-ratio:1"></i>`;
+  const fw = nfw ? `<canvas class="tfw" data-n="${nfw}" aria-hidden="true"></canvas>` : "";
   const crown = cr != null ? `<div class="crown" title="${["Gold", "Silver", "Bronze"][cr]} crown this lesson">${R.crownSvg(["#ffd700", "#d7dde3", "#cd7f32"][cr])}</div>` : "";
   const ros = lv >= 2 ? `<i class="ro a"></i><i class="ro b"></i><i class="ro c"></i><i class="ro d"></i>` : "";
   const cs = top ? Math.min(1, .5 + (v - 200) / 200) : 0;
   return `<div class="tile ${lv ? "lv" + lv : ""} ${p.absent ? "away" : ""} ${A.sel.has(p.id) ? "ticked" : ""}" data-id="${esc(p.id)}" title="${R.LEVELN[lv]} level" style="--fc:${(R.BY[p.fruit] || R.FRUITS[0]).c}">
-   ${crown}${ros}<div class="in wx w-${wx}" style="--d:${(p.id.charCodeAt(0) % 10) / 10}s">${top ? `<i class="castles" style="height:${Math.round(cs * 56)}%"></i>` : ""}${v >= 60 ? `<i class="bunt"></i>` : ""}${fw}
+   ${crown}${ros}<div class="in wx w-${wx}" style="--d:${(p.id.charCodeAt(0) % 10) / 10}s">${top ? `<i class="castles" style="height:${Math.round(cs * 56)}%;background-image:${R.mosqueUrl(p.fruit)}"></i>` : ""}${v >= 60 ? `<i class="bunt"></i>` : ""}${fw}
    <span class="ck">✓</span><button class="ab" data-ab="1" title="${p.absent ? "Mark present" : "Mark absent"}" aria-label="${p.absent ? "Mark present" : "Mark absent"}">${R.TOOL.away}</button>
    <button class="fr ${mood}" data-fr="1" aria-label="Open ${esc(nm(p))}">${R.fruit(p.fruit)}</button>
    <div class="nm"><span>${esc(shortName(p))}</span>${(p.cm || []).length ? `<i title="Has comments">${R.TOOL.bubble}</i>` : ""}</div><div class="pt ${v < 0 ? "neg" : ""}">${v}</div>
@@ -1421,12 +1421,26 @@ function renderSetup() {
 }
 
 // ---------- ADMIN ----------
+// ---------- Admin: install the app on this device (website version only) ----------
+function instCard() {
+  const I = window.NoorInstall; if (!I) return "";
+  const st = I.state();
+  const msg = st === "done" ? "✅ The app is already installed on this device. Open it from the home screen or Start menu."
+    : st === "ready" ? "Puts Fruitful Deeds on this device like a normal app: its own icon, full screen, and it opens instantly."
+    : st === "ios" ? "On an iPad or iPhone: tap the <b>Share</b> button (square with an arrow), then <b>Add to Home Screen</b>."
+    : "This browser hasn't offered to install yet. Open this page in <b>Chrome</b> or <b>Edge</b>, use it for a moment, then come back here. You can also use the browser menu (⋮) → <b>Install app</b> / <b>Add to Home screen</b>.";
+  return `<div class="card" id="instcard"><h3>📲 Install the app on this device</h3><p class="muted">${msg}</p>${st === "ready" || st === "ios" ? `<button class="btn p" id="instgo">📲 Install the app on this device</button>` : ""}</div>`;
+}
+function wireInst() {
+  const b = $("#instgo"); if (b) b.onclick = async () => { await window.NoorInstall.run(); };
+  window.NoorInstall && (window.NoorInstall.onchange = () => { const c = $("#instcard"); if (c) { c.outerHTML = instCard(); wireInst(); } });
+}
 function renderAdmin() {
   if (!A.owner) { $("#view").innerHTML = `<div class="card empty">Only admin teachers can open Admin.</div>`; return; }
   const C = Object.values(A.classes).sort((a, b) => (a.name || "").localeCompare(b.name || "")), S = A.set, b = A.brand || {};
   const sw = (k, t) => `<label class="sw" style="display:flex;margin:4px 0"><input type="checkbox" data-set="${k}" ${S[k] !== false ? "checked" : ""}>${t}</label>`;
   $("#view").innerHTML = `<div class="bar"><h2 class="grow" style="margin:0">Admin</h2><span class="muted">Only admin teachers can see this page.</span></div>
-  <div class="grid2">${celebCard()}
+  <div class="grid2">${celebCard()}${instCard()}
   <div class="card"><h3>Classes</h3><div class="row"><input type="text" id="ncls" placeholder="e.g. Year 3 Maryam" class="grow"><button class="btn p" id="addcls">＋ Add class</button></div>
    <p class="muted">The year group is read from the class name (Reception, Year 1 … Year 6). Every pupil in a new class starts on 30 points.</p>
    ${C.map(c => `<div style="border:2px solid var(--line);border-radius:14px;padding:10px;margin:8px 0"><div class="row"><b class="grow">${esc(c.name)}</b><span class="chip">${YEARN[yearOf(c.name)]}</span></div>
@@ -1447,7 +1461,7 @@ function renderAdmin() {
    <div class="scroll"><table style="margin-top:8px"><thead><tr><th>Year</th><th>Half-term</th><th>Memorise up to</th><th>Qaaidah page</th><th></th></tr></thead><tbody>${(S.targets || []).map((t, i) => `<tr><td><select data-ty="${i}">${YEARN.map((y, j) => `<option value="${j}" ${+t.yr === j ? "selected" : ""}>${y}</option>`).join("")}</select></td><td><select data-th="${i}">${numOpts(6, t.ht)}</select></td><td><select data-tm="${i}"><option value="">—</option>${surahOpts(t.memo)}</select></td><td><input type="number" data-tq="${i}" value="${esc(t.qp || "")}" min="1" max="51" style="width:80px"></td><td><button class="btn sm r" data-tdel="${i}" aria-label="Delete">✕</button></td></tr>`).join("")}</tbody></table></div><button class="btn sm" id="tgadd">＋ Add target</button></div>
   <div class="card"><h3>Master export and restore</h3><p class="muted">Saves every class, pupil, result, point, comment, teacher, group and setting into one file.</p><label class="sw"><input type="checkbox" id="xcred">Include parent logins</label>
    <div class="row" style="margin-top:8px"><button class="btn p" id="xall">⬇ Master export</button><button class="btn" id="rall">⬆ Restore from file</button></div></div></div>`;
-  wireAdmin(C); wireCeleb();
+  wireAdmin(C); wireCeleb(); wireInst();
 }
 async function newPupil(cid, first, last, email, yr) {
   const used = new Set(Object.values(A.P).filter(p => p.cid === cid).map(p => p.fruit));

@@ -255,20 +255,20 @@ window.ART = (() => {
   const ROSETTE = (() => { let p = ""; for (let i = 0; i < 16; i++) { const an = i * Math.PI / 8, r = i % 2 ? 13 : 21; p += `${i ? "L" : "M"}${(32 + Math.cos(an) * r).toFixed(1)} ${(32 + Math.sin(an) * r).toFixed(1)}`; }
     return `<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'><circle cx='32' cy='32' r='30' fill='#2b1a7a' stroke='#ffd54f' stroke-width='3'/><circle cx='32' cy='32' r='25' fill='none' stroke='#fff' stroke-width='1.5' stroke-dasharray='3 3'/><path d='${p}Z' fill='#ffd54f' stroke='#b8860b'/><circle cx='32' cy='32' r='9' fill='#ff5fa2' stroke='#fff' stroke-width='2'/><circle cx='32' cy='32' r='3.5' fill='#fff'/></svg>`; })();
   const BUNTING = `<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 120 20' preserveAspectRatio='none'><path d='M0 2 Q60 9 120 2' stroke='#7a4a10' stroke-width='.8' fill='none'/>${["#ff4d6d", "#ffd54f", "#4fc3f7", "#81c784", "#ba68c8", "#ff8a65"].map((c, i) => { const x = 4 + i * 19.5, y = 2 + 7 * Math.sin(Math.PI * (x + 5) / 120) * .9; return `<path d='M${x} ${y.toFixed(1)} L${x + 11} ${(y + .4).toFixed(1)} L${x + 5.5} ${(y + 12).toFixed(1)}Z' fill='${c}'/>`; }).join("")}</svg>`;
-  const CASTLES = (() => {
+  const mosqueSvg = (c = '#1fa3b5', l = '#7fe3e0', d = '#0b5f7a') => {
     // Mosque skyline: big central dome, side domes, minarets with balconies and crescents
     const cres = (x, y, s) => `<circle cx='${x}' cy='${y}' r='${s}' fill='#ffd54f'/><circle cx='${x + s * .45}' cy='${y - s * .2}' r='${s * .82}' fill='#bfe6ff'/>`;
     const finial = (x, y, s) => `<path d='M${x} ${y} v-${s * 2.2}' stroke='#d4a017' stroke-width='${s * .35}'/><circle cx='${x}' cy='${y - s * .9}' r='${s * .45}' fill='#ffd54f'/><path d='M${x - s * .7} ${y - s * 2.6} a${s * .8} ${s * .8} 0 1 0 ${s * 1.4} 0 a${s * .62} ${s * .62} 0 1 1 -${s * 1.4} 0z' fill='#ffd54f'/>`;
-    const dome = (cx, base, w, h, g) => `<path d='M${cx - w / 2} ${base} C${cx - w * .68} ${base - h * .45} ${cx - w * .2} ${base - h * .68} ${cx} ${base - h} C${cx + w * .2} ${base - h * .68} ${cx + w * .68} ${base - h * .45} ${cx + w / 2} ${base}Z' fill='url(#${g})' stroke='#0d5a6e' stroke-width='.6'/><path d='M${cx - w * .28} ${base - h * .2} C${cx - w * .26} ${base - h * .55} ${cx - w * .1} ${base - h * .75} ${cx - w * .02} ${base - h * .86}' stroke='#fff' stroke-opacity='.55' stroke-width='${w * .05}' fill='none' stroke-linecap='round'/>${finial(cx, base - h, w * .07)}`;
+    const dome = (cx, base, w, h, g) => `<path d='M${cx - w / 2} ${base} C${cx - w * .68} ${base - h * .45} ${cx - w * .2} ${base - h * .68} ${cx} ${base - h} C${cx + w * .2} ${base - h * .68} ${cx + w * .68} ${base - h * .45} ${cx + w / 2} ${base}Z' fill='url(#${g})' stroke='${d}' stroke-width='.6'/><path d='M${cx - w * .28} ${base - h * .2} C${cx - w * .26} ${base - h * .55} ${cx - w * .1} ${base - h * .75} ${cx - w * .02} ${base - h * .86}' stroke='#fff' stroke-opacity='.55' stroke-width='${w * .05}' fill='none' stroke-linecap='round'/>${finial(cx, base - h, w * .07)}`;
     const arch = (x, y, w, h, c) => `<path d='M${x} ${y + h} v-${h * .6} Q${x} ${y + h * .1} ${x + w / 2} ${y} Q${x + w} ${y + h * .1} ${x + w} ${y + h * .4} v${h * .6}z' fill='${c}'/>`;
     const minaret = (x, w, top) => { const h = 120 - top;
       return `<rect x='${x}' y='${top + 14}' width='${w}' height='${h - 14}' fill='url(#mw)' stroke='#d9cba6' stroke-width='.5'/><rect x='${x - 1.6}' y='${top + 30}' width='${w + 3.2}' height='2.6' rx='1' fill='#e7b93c'/><rect x='${x - 1.2}' y='${top + 32.6}' width='${w + 2.4}' height='1.2' fill='#3aa6a0'/><rect x='${x - 1.6}' y='${top + 58}' width='${w + 3.2}' height='2.4' rx='1' fill='#e7b93c'/>` +
         `<rect x='${x + .6}' y='${top + 8}' width='${w - 1.2}' height='7' fill='#fbf6ea' stroke='#d9cba6' stroke-width='.5'/><rect x='${x - 1}' y='${top + 13.5}' width='${w + 2}' height='2' rx='.8' fill='#e7b93c'/>` +
-        `<path d='M${x} ${top + 8.5} L${x + w / 2} ${top - 6} L${x + w} ${top + 8.5}Z' fill='url(#md)' stroke='#0d5a6e' stroke-width='.5'/>${finial(x + w / 2, top - 6, 1.3)}` +
+        `<path d='M${x} ${top + 8.5} L${x + w / 2} ${top - 6} L${x + w} ${top + 8.5}Z' fill='url(#md)' stroke='${d}' stroke-width='.5'/>${finial(x + w / 2, top - 6, 1.3)}` +
         `${arch(x + w / 2 - 1.3, top + 40, 2.6, 5, '#2c6f8f')}${arch(x + w / 2 - 1.3, top + 68, 2.6, 5, '#2c6f8f')}`; };
     return `<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 200 120' preserveAspectRatio='none'><defs>` +
-      `<linearGradient id='md' x1='0' x2='1'><stop offset='0' stop-color='#7fe3e0'/><stop offset='.45' stop-color='#1fa3b5'/><stop offset='1' stop-color='#0b5f7a'/></linearGradient>` +
-      `<linearGradient id='mg' x1='0' x2='1'><stop offset='0' stop-color='#fff1a8'/><stop offset='.45' stop-color='#f2b632'/><stop offset='1' stop-color='#a86d05'/></linearGradient>` +
+      `<linearGradient id='md' x1='0' x2='1'><stop offset='0' stop-color='${l}'/><stop offset='.45' stop-color='${c}'/><stop offset='1' stop-color='${d}'/></linearGradient>` +
+      `<linearGradient id='mg' x1='0' x2='1'><stop offset='0' stop-color='${l}'/><stop offset='.45' stop-color='${c}'/><stop offset='1' stop-color='${d}'/></linearGradient>` +
       `<linearGradient id='mw' x1='0' x2='1'><stop offset='0' stop-color='#ffffff'/><stop offset='1' stop-color='#eadfc4'/></linearGradient></defs>` +
       minaret(6, 9, 18) + minaret(185, 9, 18) +
       // side wings with small domes
@@ -290,7 +290,12 @@ window.ART = (() => {
       `<path d='M86 120 v-26 Q86 74 100 68 Q114 74 114 94 v26z' fill='#e7b93c'/>` +
       `<path d='M89 120 v-24 Q89 78 100 72 Q111 78 111 96 v24z' fill='#1d4f6b'/>` +
       `<path d='M100 72 v48' stroke='#e7b93c' stroke-width='.8'/>` +
-      `<path d='M20 119 h160' stroke='#c9b88d' stroke-width='2'/></svg>`; })();
+      `<path d='M20 119 h160' stroke='#c9b88d' stroke-width='2'/></svg>`; };
+  const CASTLES = mosqueSvg();
+  // Mosque with domes in the pupil's fruit colour (cached as a ready-to-use CSS url)
+  const shade = (h, k) => { const n = parseInt(h.slice(1), 16); return "#" + [16, 8, 0].map(s => Math.round(((n >> s) & 255) * k).toString(16).padStart(2, "0")).join(""); };
+  const MQ = {};
+  const mosqueUrl = key => { const f = BY[key] || FRUITS[0]; if (!MQ[f.k]) MQ[f.k] = `url('data:image/svg+xml,${encodeURIComponent(mosqueSvg(f.c, f.l, shade(f.c, .55))).replace(/'/g, "%27")}')`; return MQ[f.k]; };
   const TOOL = {
     people: `<svg viewBox="0 0 24 24" fill="currentColor"><circle cx="8" cy="8" r="3.2"/><circle cx="16.5" cy="9" r="2.6"/><path d="M2 19c0-3.6 2.7-6 6-6s6 2.4 6 6z"/><path d="M13.5 19c0-2.4-.8-4.2-2-5.3.9-.5 2-.8 3-.8 3 0 5.5 2.2 5.5 6.1z"/></svg>`,
     tick: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="4"/><path d="M7.5 12.5l3 3 6-7"/></svg>`,
@@ -351,6 +356,63 @@ window.ART = (() => {
       ${gem(50, 32, 3.2, 3.6, "#4fc3f7", "#0a3d91", 6)}
       <g class="glint" fill="#fff"><path d="M57 6 l1.2 3.3 3.3 1.2 -3.3 1.2 -1.2 3.3 -1.2 -3.3 -3.3 -1.2 3.3 -1.2z"/><path d="M22 60 l.8 2.2 2.2 .8 -2.2 .8 -.8 2.2 -.8 -2.2 -2.2 -.8 2.2 -.8z" opacity=".9"/></g></svg>`;
   };
+
+  // ---- Small realistic fireworks inside pupils' tiles (one shared loop, no sound) ----
+  const TileFW = (() => {
+    const PAL = [[0, 100, 58], [28, 100, 55], [48, 100, 55], [130, 85, 48], [190, 100, 50], [220, 100, 60], [280, 90, 62], [320, 100, 60]];
+    const S = new WeakMap(); let raf = 0, last = 0;
+    const still = matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches;
+    function launch(st, W, H) {
+      const k = H / 250, apex = H * (.1 + Math.random() * .3), vy = -Math.sqrt(2 * .14 * k * (H * .95 - apex));
+      st.rockets.push({ x: W * (.15 + Math.random() * .7), y: H * .95, px: 0, py: 0, vx: (Math.random() - .5) * .8 * k, vy, c: PAL[Math.random() * PAL.length | 0], k });
+    }
+    function burst(st, r) {
+      const t = Math.random(), c = r.c, c2 = PAL[Math.random() * PAL.length | 0], k = r.k, P = (vx, vy, col, o = {}) => st.parts.push({ x: r.x, y: r.y, px: r.x, py: r.y, vx: vx * k, vy: vy * k, c: col, l: 1, d: o.d ?? .016, g: (o.g ?? .045) * k, dr: o.dr ?? .965, w: (o.w ?? 2) * Math.max(.8, k), gl: o.gl, tr: o.tr ?? 1.2 });
+      st.flash = { x: r.x, y: r.y, a: 1, c, k };
+      if (t < .35) { for (let i = 0; i < 70; i++) { const a = Math.random() * 6.283, z = Math.acos(2 * Math.random() - 1), s = 3.4 * Math.sin(z); P(Math.cos(a) * s, Math.sin(a) * s, i % 3 ? c : c2, { d: .015 + Math.random() * .008 }); } }
+      else if (t < .55) { for (let i = 0; i < 55; i++) { const a = Math.random() * 6.283, s = 1.8 + Math.random() * 1.3; P(Math.cos(a) * s, Math.sin(a) * s, [42, 95, 55], { d: .007, g: .03, dr: .978, w: 1.4, gl: 1, tr: 2.4 }); } }
+      else if (t < .72) { const tilt = Math.random() * 3.14; for (let i = 0; i < 40; i++) { const a = i / 40 * 6.283, vx = Math.cos(a) * 3.2, vy = Math.sin(a) * 3.2 * .45; P(vx * Math.cos(tilt) - vy * Math.sin(tilt), vx * Math.sin(tilt) + vy * Math.cos(tilt), c, { d: .017 }); } for (let i = 0; i < 20; i++) { const a = Math.random() * 6.283, s = Math.random() * 1.3; P(Math.cos(a) * s, Math.sin(a) * s, c2, { d: .026 }); } }
+      else if (t < .86) { for (let i = 0; i < 9; i++) { const a = i / 9 * 6.283 + Math.random() * .2, s = 3.8 + Math.random() * .8; P(Math.cos(a) * s, Math.sin(a) * s - .8, c, { d: .011, w: 2.8, tr: 2.2 }); } }
+      else { for (let i = 0; i < 80; i++) { const a = Math.random() * 6.283, s = Math.random() * 3.6; P(Math.cos(a) * s, Math.sin(a) * s, [48, 40, 80], { d: .012, gl: 1 }); } }
+    }
+    function draw(cv, dt) {
+      const W = cv.clientWidth, H = cv.clientHeight; if (!W || !H) return;
+      const dpr = Math.min(2, window.devicePixelRatio || 1);
+      let st = S.get(cv); if (!st) { st = { rockets: [], parts: [], next: Math.random() * 40 }; S.set(cv, st); }
+      if (cv.width !== Math.round(W * dpr)) { cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr); }
+      const ctx = cv.getContext("2d"); ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      ctx.globalCompositeOperation = "destination-out"; ctx.fillStyle = "rgba(0,0,0,.24)"; ctx.fillRect(0, 0, W, H);
+      ctx.globalCompositeOperation = "source-over"; ctx.lineCap = "round";
+      const n = +cv.dataset.n || 1; st.next -= dt; if (st.next <= 0 && st.rockets.length < 2) { launch(st, W, H); st.next = (150 - n * 18) * (.6 + Math.random() * .8); }
+      st.rockets = st.rockets.filter(r => {
+        r.px = r.x; r.py = r.y; r.vy += .14 * r.k * dt; r.x += r.vx * dt; r.y += r.vy * dt;
+        ctx.strokeStyle = "rgba(255,200,120,.95)"; ctx.lineWidth = 1.6; ctx.beginPath(); ctx.moveTo(r.px, r.py + 5 * r.k); ctx.lineTo(r.x, r.y); ctx.stroke();
+        if (Math.random() < .6) st.parts.push({ x: r.x, y: r.y, px: r.x, py: r.y, vx: (Math.random() - .5) * .4, vy: Math.random() * .5, c: [35, 100, 55], l: 1, d: .07, g: .02, dr: .95, w: 1, tr: 1 });
+        if (r.vy > -.9 * r.k) { burst(st, r); return false; } return true;
+      });
+      if (st.flash && st.flash.a > 0) { const f = st.flash, g = ctx.createRadialGradient(f.x, f.y, 0, f.x, f.y, 26 * f.k + 8); g.addColorStop(0, `hsla(${f.c[0]},100%,92%,${f.a * .9})`); g.addColorStop(1, `hsla(${f.c[0]},100%,60%,0)`); ctx.fillStyle = g; ctx.beginPath(); ctx.arc(f.x, f.y, 26 * f.k + 8, 0, 7); ctx.fill(); f.a -= .12 * dt; }
+      st.parts = st.parts.filter(p => {
+        p.px = p.x; p.py = p.y; p.vx *= Math.pow(p.dr, dt); p.vy = p.vy * Math.pow(p.dr, dt) + p.g * dt; p.x += p.vx * dt; p.y += p.vy * dt; p.l -= p.d * dt;
+        if (p.l <= 0) return false;
+        let L = p.c[2]; if (p.gl && Math.random() < .35) L = 92;
+        const a = Math.min(1, p.l * 1.3) * (p.gl && Math.random() < .25 ? .25 : 1);
+        ctx.strokeStyle = `hsla(${p.c[0]},${p.c[1]}%,${L}%,${a})`; ctx.lineWidth = p.w * (.45 + p.l * .75);
+        ctx.beginPath(); ctx.moveTo(p.px - (p.x - p.px) * p.tr, p.py - (p.y - p.py) * p.tr); ctx.lineTo(p.x, p.y); ctx.stroke();
+        if (p.l > .55) { ctx.fillStyle = `hsla(${p.c[0]},100%,95%,${(p.l - .55) * 2})`; ctx.beginPath(); ctx.arc(p.x, p.y, p.w * .75, 0, 7); ctx.fill(); }
+        return true;
+      });
+    }
+    function frame(t) {
+      const list = document.querySelectorAll("canvas.tfw");
+      if (!list.length || document.hidden) { raf = 0; return; }
+      const dt = Math.min(2.5, (t - last) / 16.7 || 1); last = t;
+      list.forEach(cv => { const r = cv.getBoundingClientRect(); if (r.bottom > 0 && r.top < innerHeight) draw(cv, dt); });
+      raf = requestAnimationFrame(frame);
+    }
+    const kick = () => { if (!raf && !still && document.querySelector("canvas.tfw")) { last = performance.now(); raf = requestAnimationFrame(frame); } };
+    setInterval(kick, 700); document.addEventListener("visibilitychange", kick);
+    return { kick };
+  })();
 
   // ---- Fireworks (canvas particle engine) ----
   function Fireworks(cv, onBurst) {
@@ -484,5 +546,5 @@ window.ART = (() => {
     };
   }
 
-  return { Atmos, Confetti, FRUITS, BY, fruit, frameCSS, levelOf, LEVELS, LEVELN, castle, ICON, TOOL, ROSETTE, BUNTING, CASTLES, crownSvg, Fireworks, SND };
+  return { Atmos, Confetti, FRUITS, BY, fruit, frameCSS, levelOf, LEVELS, LEVELN, castle, ICON, TOOL, ROSETTE, BUNTING, CASTLES, mosqueUrl, crownSvg, Fireworks, TileFW, SND };
 })();
