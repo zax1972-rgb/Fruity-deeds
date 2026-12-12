@@ -169,7 +169,7 @@
     let btn = document.getElementById('tlBtn');
     const show = !!(app?.me && !app.parent && app.db);
     if (!show) { if (btn) btn.hidden = true; return; }
-    if (!btn) { btn = document.createElement('button'); btn.id = 'tlBtn'; btn.className = 'inst tlb'; btn.type = 'button'; btn.innerHTML = '📖 <span>Tilaawah reading</span>'; btn.setAttribute('aria-label', 'Reading in SchoolTilaawah'); btn.dataset.tip = 'Approve points for reading in SchoolTilaawah'; btn.onclick = open; b.insertBefore(btn, document.getElementById('who')); }
+    if (!btn) { btn = document.createElement('button'); btn.id = 'tlBtn'; btn.className = 'tlb'; btn.type = 'button'; btn.innerHTML = '<img src="tilaawah-icon.png" alt="">'; btn.setAttribute('aria-label', 'Reading in SchoolTilaawah'); btn.dataset.tip = 'Approve points for reading in SchoolTilaawah'; btn.onclick = open; b.insertBefore(btn, document.getElementById('who')); }
     btn.hidden = false;
   }
   setInterval(button, 1500); addEventListener('load', () => setTimeout(button, 800));
