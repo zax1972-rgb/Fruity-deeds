@@ -5,16 +5,30 @@
     addEventListener("load", () => navigator.serviceWorker.register("sw.js").catch(() => { }));
   }
 
-  // 2. "Install app" button when Chrome says the app can be installed.
+  // 2. "Install the app" icon in the banner (beside Back / Forward / Undo) when the browser says it can be installed.
   let deferred = null;
+  const ICO = `<svg viewBox="0 0 24 24"><rect x="6" y="2.5" width="12" height="19" rx="2.6" fill="none" stroke="currentColor" stroke-width="2.2"/><path d="M12 7v7.5M8.8 11.5L12 14.7l3.2-3.2" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/><path d="M10.5 18.6h3" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>`;
+  const standalone = () => matchMedia("(display-mode: standalone)").matches || navigator.standalone === true;
+  const ios = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+  const drop = () => document.querySelectorAll(".installbtn,#ninst").forEach(b => b.remove());
+  const show = onTap => {
+    if (standalone() || document.querySelector("#ninst,.installbtn")) return;
+    const h = document.getElementById("hist");
+    const b = document.createElement("button");
+    if (h) { b.id = "ninst"; b.className = "inst-ico"; b.setAttribute("aria-label", "Install the app"); b.dataset.tip = "Install the app on this device"; b.title = "Install the app"; b.innerHTML = ICO; h.appendChild(b); }
+    else { b.className = "installbtn"; b.textContent = "📲 Install the app"; document.body.appendChild(b); }
+    b.onclick = onTap;
+  };
   addEventListener("beforeinstallprompt", e => {
     e.preventDefault(); deferred = e;
-    if (document.querySelector(".installbtn")) return;
-    const b = document.createElement("button"); b.className = "installbtn"; b.textContent = "📲 Install the app";
-    b.onclick = async () => { b.remove(); deferred.prompt(); try { await deferred.userChoice; } catch (x) { } deferred = null; };
-    document.body.appendChild(b);
+    show(async () => { if (!deferred) return; deferred.prompt(); try { const c = await deferred.userChoice; if (c && c.outcome === "accepted") drop(); } catch (x) { } deferred = null; });
   });
-  addEventListener("appinstalled", () => document.querySelector(".installbtn")?.remove());
+  addEventListener("appinstalled", drop);
+  // iPad / iPhone: Safari has no install prompt, so the icon explains the two taps instead.
+  if (ios && !standalone() && location.protocol === "https:") addEventListener("load", () => show(() => {
+    const t = document.querySelector(".toast"); const msg = "To install: tap the Share button (square with an arrow) at the top, then “Add to Home Screen”.";
+    if (t) { t.textContent = msg; t.classList.add("show"); setTimeout(() => t.classList.remove("show"), 6000); } else alert(msg);
+  }));
 
   // 3. Android back button: close what is open, then go back to the Class page, then leave the app.
   const arm = () => { try { history.pushState({ noor: 1 }, "", location.href); } catch (e) { } };
