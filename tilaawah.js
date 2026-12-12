@@ -210,6 +210,27 @@
   const getMap = () => { try { return JSON.parse(localStorage.getItem(MAPK) || '{}'); } catch (e) { return {}; } };
   const setMap = (m) => { try { localStorage.setItem(MAPK, JSON.stringify(m)); } catch (e) { } };
 
+  // Fruitful Deeds pupils who are not in SchoolTilaawah yet (or haven't joined) are added to the league with 0, as
+  // "First L." with their fruit — the same way SchoolTilaawah's import names them.
+  const fdNm = (p) => { const f = String(p.first || '').trim().split(/\s+/)[0] || '', l = String(p.last || '').trim(); return (f + (l ? ' ' + l[0].toUpperCase() + '.' : '')).slice(0, 40); };
+  async function trackerPupils(force) { return (await cached('fdp', 60000, async () => (await A().db.collection('pupils').get()).docs.map((d) => ({ id: d.id, ...d.data() })), force)).v; }
+  function withTracker(kids, tps) {
+    const out = kids.map((k) => ({ ...k })), used = new Set();
+    for (const p of tps.slice().sort((a, b) => fdNm(a).localeCompare(fdNm(b)))) {
+      const full = norm(`${p.first} ${p.last}`), short = norm(fdNm(p)), free = (k) => !used.has(k) && !k.teacher;
+      const k = out.find((k) => free(k) && (k.fd === p.id || k.id === 'F' + p.id)) || out.find((k) => free(k) && (norm(k.name) === full || norm(k.name) === short));
+      if (k) { used.add(k); if (!k.fruit) k.fruit = p.fruit; continue; }
+      const n = { id: 'fd:' + p.id, name: fdNm(p), fruit: p.fruit || '', m: '', rd: 0, mem: 0, fdOnly: true }; out.push(n); used.add(n);
+    }
+    return out;
+  }
+  // the tracker class that goes with a SchoolTilaawah class (imported from it, remembered, or the same name)
+  function trackerClassOf(c) {
+    const app = A(), map = getMap(), cls = app.classes || {};
+    if (c.fd && cls[c.fd]) return c.fd;
+    for (const id in map) if (map[id] === c.id && cls[id]) return id;
+    return Object.keys(cls).find((id) => norm(cls[id].name) === norm(c.name)) || null;
+  }
   function classTable(c, kids, at) {
     const m = monKey(), key = LG.tab === 't' ? 'rd' : 'mem', joined = kids.filter((k) => !k.teacher);
     const rows = kids.map((k) => ({ n: k.name || '', v: k.m === m ? (k[key] || 0) : 0, on: !!k.dev, t: !!k.teacher, f: k.fruit })).sort((a, b) => b.v - a.v || a.n.localeCompare(b.n));
@@ -274,8 +295,9 @@
       const Sc = (await school()).v; if (!Sc.classes.length) throw new Error('There are no SchoolTilaawah classes yet.');
       const cid = cidIn || await pickClass(Sc, false); if (!cid) return;
       O = overlay();
-      const draw = async (f) => { const [c, k] = await Promise.all([classDoc(cid, f), kidsOf(cid, f)]);
-        O.body.innerHTML = `<div class="lgTabs lgScope"><button data-ch="1" title="Choose a different SchoolTilaawah class">Change class</button><button data-sc="s">Whole madrasah</button></div>` + classTable(c.v, k.v, k.at); };
+      const draw = async (f) => { const [c, k, tps] = await Promise.all([classDoc(cid, f), kidsOf(cid, f), trackerPupils(f)]);
+        const tc = trackerClassOf({ ...(Sc.classes.find((x) => x.id === cid) || {}), id: cid }) || app.cid, kids = withTracker(k.v, tps.filter((p) => p.cid === tc));
+        O.body.innerHTML = `<div class="lgTabs lgScope"><button data-ch="1" title="Choose a different SchoolTilaawah class">Change class</button><button data-sc="s">Whole madrasah</button></div>` + classTable(c.v, kids, k.at); };
       await draw(force);
       O.ov.querySelector('.lgRef').onclick = () => school(true).then(() => draw(true)).catch((e) => app.toast(e.message, 4000));
       O.body.onclick = async (e) => {
@@ -292,10 +314,15 @@
       O = overlay(); LG.cl = '';
       const load = async (f) => { const Sc = await school(f), all = {}; let at = Date.now();
         await Promise.all(Sc.v.classes.map(async (c) => { const k = await cached('k:' + c.id, 600000, () => list(`/classes/${c.id}/students`).catch(() => []), f); all[c.id] = k.v; at = Math.min(at, k.at); }));
-        return { S: Sc.v, all, at }; };
+        // add the Fruitful Deeds pupils: to the SchoolTilaawah class they belong to, or as their own class if it isn't in SchoolTilaawah yet
+        const tps = await trackerPupils(f), app = A(), done = new Set(), S2 = { ...Sc.v, classes: Sc.v.classes.slice() };
+        for (const c of S2.classes) { const tc = trackerClassOf(c); if (tc && !done.has(tc)) { done.add(tc); all[c.id] = withTracker(all[c.id] || [], tps.filter((p) => p.cid === tc)); } }
+        for (const [id, fc] of Object.entries(app.classes || {})) { if (done.has(id)) continue; const ps = tps.filter((p) => p.cid === id); if (!ps.length) continue;
+          S2.classes.push({ id: 'fd:' + id, name: fc.name || 'Class', teacher: '' }); all['fd:' + id] = withTracker([], ps); }
+        return { S: S2, all, at }; };
       let D = await load(force);
       const draw = async () => {
-        if (LG.cl) { const c = D.S.classes.find((x) => x.id === LG.cl); if (c) { const cd = await classDoc(c.id).catch(() => ({ v: c }));
+        if (LG.cl) { const c = D.S.classes.find((x) => x.id === LG.cl); if (c) { const cd = c.id.startsWith('fd:') ? { v: c } : await classDoc(c.id).catch(() => ({ v: c }));
           O.body.innerHTML = `<div class="lgTabs"><button data-clx="1">← ${esc(D.S.name || 'All classes')}</button></div>` + classTable({ ...c, ...cd.v }, D.all[c.id] || [], D.at); return; } LG.cl = ''; }
         O.body.innerHTML = schoolTable(D.S, D.all, D.at);
       };
