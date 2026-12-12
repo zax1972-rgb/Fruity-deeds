@@ -49,10 +49,30 @@
   async function list(path) { const out = []; let pt = ''; do { const j = await fs('GET', path, null, '?pageSize=300' + (pt ? '&pageToken=' + encodeURIComponent(pt) : '')); out.push(...(j.documents || []).map(obj)); pt = j.nextPageToken; } while (pt); return out; }
 
   // every SchoolTilaawah pupil in the madrasah, with their reading minutes by week
+  // Noor Ul Islam in SchoolTilaawah, found the same way the app finds it: the teacher's own madrasah, the madrasah of the
+  // teacher's classes, or any madrasah called Noor Ul Islam. If there is more than one copy, all their classes are shown.
+  const isNoor = (n) => /noor\s*ul\s*islam/i.test(String(n || ''));
+  const SCH = { v: null, at: 0 };
+  async function findSchool(force) {
+    if (!force && SCH.v && Date.now() - SCH.at < 300000) return SCH.v;
+    await token();
+    const uid = S?.uid, mine = uid ? { fieldFilter: { field: { fieldPath: 'owner' }, op: 'EQUAL', value: { stringValue: uid } } } : null;
+    const run = async (sq) => { try { const r = await fs('POST', ':runQuery', { structuredQuery: sq }); return (Array.isArray(r) ? r : []).filter((x) => x.document).map((x) => obj(x.document)); } catch (e) { if (e.message === 'signin' || e.code === 401) throw e; return []; } };
+    const [owned, myCls, scan] = await Promise.all([mine ? run({ from: [{ collectionId: 'schools' }], where: mine }) : [], mine ? run({ from: [{ collectionId: 'classes' }], where: mine }) : [], run({ from: [{ collectionId: 'schools' }], limit: 50 })]);
+    const sch = new Map(); for (const x of [...owned, ...scan]) if (isNoor(x.name)) sch.set(x.id, x);
+    for (const id of new Set(myCls.map((c) => c.school).filter(Boolean))) if (!sch.has(id)) { try { const x = obj(await fs('GET', `/schools/${id}`)); if (isNoor(x.name)) sch.set(id, x); } catch (e) { } }
+    if (!sch.size) throw new Error(`${TL.school} was not found in SchoolTilaawah.`);
+    const classes = new Map();
+    await Promise.all([...sch.values()].map(async (x) => { let cs = []; try { cs = await list(`/schools/${x.id}/classes`); } catch (e) { } for (const c of cs) if (!classes.has(c.id)) classes.set(c.id, { ...c, sid: x.id }); }));
+    for (const c of myCls) if (sch.has(c.school) && !classes.has(c.id)) classes.set(c.id, { id: c.id, name: c.name, teacher: c.teacher, sid: c.school });
+    for (const c of myCls) if (classes.has(c.id) && c.fd) classes.get(c.id).fd = c.fd;   // classes imported from this tracker remember which class they came from   // your own classes, even if not listed yet
+    const main = owned.find((x) => isNoor(x.name)) || [...sch.values()].find((x) => x.name === TL.school) || [...sch.values()][0];
+    SCH.v = { ...main, classes: [...classes.values()].sort((a, b) => String(a.name || '').localeCompare(String(b.name || ''))) }; SCH.at = Date.now();
+    return SCH.v;
+  }
+
   async function readPupils() {
-    const q = await fs('POST', ':runQuery', { structuredQuery: { from: [{ collectionId: 'schools' }], where: { fieldFilter: { field: { fieldPath: 'name' }, op: 'EQUAL', value: { stringValue: TL.school } } }, limit: 1 } });
-    const sd = (q.find((x) => x.document) || {}).document; if (!sd) throw new Error(`${TL.school} was not found in SchoolTilaawah.`);
-    const sid = sd.name.split('/').pop(), cls = await list(`/schools/${sid}/classes`), out = [];
+    const cls = (await findSchool()).classes, out = [];
     await Promise.all(cls.map(async (c) => {
       let kids = []; try { kids = await list(`/classes/${c.id}/students`); } catch (e) { return; }
       for (const k of kids) {
@@ -184,21 +204,15 @@
   const CNT = (n) => `<span class="cnt"><svg viewBox="0 0 24 24"><circle cx="12" cy="6" r="3"/><circle cx="5" cy="18" r="3"/><circle cx="19" cy="18" r="3"/><path d="M12 9v4M12 13l-6 4M12 13l6 4" stroke="currentColor" stroke-width="2" fill="none"/></svg>${n}</span>`;
   const when = (t) => new Date(t || Date.now()).toLocaleString('en-GB', { weekday: 'long', month: 'long', day: '2-digit', hour: 'numeric', minute: '2-digit' });
   async function cached(key, ttl, fn, force) { const c = CACHE[key]; if (!force && c && Date.now() - c.at < ttl) return c; const v = await fn(); CACHE[key] = { v, at: Date.now() }; return CACHE[key]; }
-  async function school(force) {
-    return cached('sch', 864e5, async () => {
-      const q = await fs('POST', ':runQuery', { structuredQuery: { from: [{ collectionId: 'schools' }], where: { fieldFilter: { field: { fieldPath: 'name' }, op: 'EQUAL', value: { stringValue: TL.school } } }, limit: 1 } });
-      const sd = (q.find((x) => x.document) || {}).document; if (!sd) throw new Error(`${TL.school} was not found in SchoolTilaawah.`);
-      const s = obj(sd); s.classes = await list(`/schools/${s.id}/classes`); return s;
-    }, force);
-  }
+  async function school(force) { return { v: await findSchool(force), at: SCH.at }; }
   const kidsOf = (cid, force) => cached('k:' + cid, 120000, () => list(`/classes/${cid}/students`), force);
   const classDoc = (cid, force) => cached('c:' + cid, 120000, async () => obj(await fs('GET', `/classes/${cid}`)), force);
   const getMap = () => { try { return JSON.parse(localStorage.getItem(MAPK) || '{}'); } catch (e) { return {}; } };
   const setMap = (m) => { try { localStorage.setItem(MAPK, JSON.stringify(m)); } catch (e) { } };
 
   function classTable(c, kids, at) {
-    const m = monKey(), key = LG.tab === 't' ? 'rd' : 'mem', joined = kids.filter((k) => k.dev);
-    const rows = kids.map((k) => ({ n: k.name || '', v: k.m === m ? (k[key] || 0) : 0, on: !!k.dev, t: !!k.teacher, f: k.fruit })).filter((r) => r.on || r.v).sort((a, b) => b.v - a.v || a.n.localeCompare(b.n));
+    const m = monKey(), key = LG.tab === 't' ? 'rd' : 'mem', joined = kids.filter((k) => !k.teacher);
+    const rows = kids.map((k) => ({ n: k.name || '', v: k.m === m ? (k[key] || 0) : 0, on: !!k.dev, t: !!k.teacher, f: k.fruit })).sort((a, b) => b.v - a.v || a.n.localeCompare(b.n));
     const logo = document.getElementById('logoimg')?.src || '';
     return `${c.msg ? `<div class="lgMsg"><p>${esc(c.msg).replace(/\n/g, '<br>')}</p>${c.teacher ? `<p class="lgBy">${esc(c.teacher)}</p>` : ''}<p class="dt">${new Date(c.msgT || Date.now()).toLocaleDateString('en-GB', { month: 'short', day: 'numeric', year: 'numeric' })}</p></div><hr class="lgHr">` : ''}
       <div class="lgTitle"><h2>${logo ? `<img class="lgLogo" src="${esc(logo)}" alt="">` : ''}${esc(c.name || 'Class')}</h2>${CNT(joined.length)}</div>
@@ -212,11 +226,11 @@
   function schoolTable(S, all, at) {
     const m = monKey(), key = LG.tab === 't' ? 'rd' : 'mem', val = (k) => (k.m === m ? (k[key] || 0) : 0), byC = LG.sv === 'c';
     const rows = byC
-      ? S.classes.map((c) => { const ks = all[c.id] || [], j = ks.filter((k) => k.dev).length, tot = ks.reduce((a, k) => a + val(k), 0), avg = j ? Math.round(tot / j) : 0;
+      ? S.classes.map((c) => { const ks = all[c.id] || [], j = ks.filter((k) => !k.teacher).length, tot = ks.reduce((a, k) => a + val(k), 0), avg = j ? Math.round(tot / j) : 0;
           return { id: c.id, n: c.name || 'Class', sub: `${c.teacher ? c.teacher + ' · ' : ''}${j} pupil${j === 1 ? '' : 's'} · ${LG.tab === 't' ? `${avg} min` : `${avg} āyāt`} each on average`, v: tot }; })
-      : S.classes.flatMap((c) => (all[c.id] || []).filter((k) => (k.dev || val(k)) && !k.teacher).map((k) => ({ n: k.name || '', sub: c.name, v: val(k), f: k.fruit })));
+      : S.classes.flatMap((c) => (all[c.id] || []).filter((k) => !k.teacher).map((k) => ({ n: k.name || '', sub: c.name, v: val(k), f: k.fruit })));
     rows.sort((a, b) => b.v - a.v || a.n.localeCompare(b.n));
-    const pupils = S.classes.reduce((a, c) => a + (all[c.id] || []).filter((k) => k.dev).length, 0), logo = S.logo || document.getElementById('logoimg')?.src || '';
+    const pupils = S.classes.reduce((a, c) => a + (all[c.id] || []).filter((k) => !k.teacher).length, 0), logo = S.logo || document.getElementById('logoimg')?.src || '';
     return `<div class="lgTitle"><h2>${logo ? `<img class="lgLogo" src="${esc(logo)}" alt="">` : ''}${esc(S.name || 'Whole school')}</h2>${CNT(pupils)}</div>
       <p class="lgUpd"><b>Last updated:</b> ${esc(when(at))} <span>(local time)</span> · ${S.classes.length} classes · ${monName(m)}, starts again on ${nextMon(m)}</p>
       <div class="lgTabs"><button data-sv="c" class="${byC ? 'on' : ''}">Classes</button><button data-sv="p" class="${byC ? '' : 'on'}">Pupils</button></div>
@@ -245,7 +259,7 @@
   async function pickClass(Sc, force) {
     const app = A(), fd = app.classes?.[app.cid], map = getMap();
     if (!force && map[app.cid] && Sc.classes.some((c) => c.id === map[app.cid])) return map[app.cid];
-    const n = norm(fd?.name), hit = !force && (Sc.classes.find((c) => norm(c.name) === n) || Sc.classes.find((c) => n && (norm(c.name).includes(n) || n.includes(norm(c.name)))));
+    const n = norm(fd?.name), hit = !force && (Sc.classes.find((c) => c.fd && c.fd === app.cid) || Sc.classes.find((c) => norm(c.name) === n) || Sc.classes.find((c) => n && (norm(c.name).includes(n) || n.includes(norm(c.name)))));
     if (hit) return hit.id;
     const r = await app.dialog(`<h2>🏅 Which SchoolTilaawah class?</h2><p>Choose the SchoolTilaawah class that goes with <b>${esc(fd?.name || 'this class')}</b>. This is remembered on this device.</p>
       <select name="c" style="width:100%">${Sc.classes.slice().sort((a, b) => (a.name || '').localeCompare(b.name || '')).map((c) => `<option value="${esc(c.id)}"${map[app.cid] === c.id ? ' selected' : ''}>${esc(c.name || c.id)}${c.teacher ? ' · ' + esc(c.teacher) : ''}</option>`).join('')}</select>
@@ -263,7 +277,7 @@
       const draw = async (f) => { const [c, k] = await Promise.all([classDoc(cid, f), kidsOf(cid, f)]);
         O.body.innerHTML = `<div class="lgTabs lgScope"><button data-ch="1" title="Choose a different SchoolTilaawah class">Change class</button><button data-sc="s">Whole madrasah</button></div>` + classTable(c.v, k.v, k.at); };
       await draw(force);
-      O.ov.querySelector('.lgRef').onclick = () => draw(true).catch((e) => app.toast(e.message, 4000));
+      O.ov.querySelector('.lgRef').onclick = () => school(true).then(() => draw(true)).catch((e) => app.toast(e.message, 4000));
       O.body.onclick = async (e) => {
         const t = e.target.closest('[data-lt]'); if (t) { LG.tab = t.dataset.lt; return draw(); }
         if (e.target.closest('[data-sc]')) { O.close(); return schoolLeague(); }
