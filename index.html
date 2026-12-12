@@ -611,6 +611,17 @@ body{overscroll-behavior-y:contain;padding-left:env(safe-area-inset-left);paddin
 @keyframes bp6{0%{border-color:#ff3b3b;box-shadow:0 0 22px 5px rgba(255,59,59,.75)}17%{border-color:#ff9f1a;box-shadow:0 0 26px 6px rgba(255,159,26,.75)}33%{border-color:#ffe11a;box-shadow:0 0 22px 5px rgba(255,225,26,.75)}50%{border-color:#2ee86b;box-shadow:0 0 26px 6px rgba(46,232,107,.75)}67%{border-color:#2fa4ff;box-shadow:0 0 22px 5px rgba(47,164,255,.75)}83%{border-color:#b04dff;box-shadow:0 0 26px 6px rgba(176,77,255,.75)}100%{border-color:#ff3b3b;box-shadow:0 0 22px 5px rgba(255,59,59,.75)}}
 .tiles.mini .tile.lv3,.tiles.mini .tile.lv4,.tiles.mini .tile.lv5,.tiles.mini .tile.lv6{animation:none}
 @media (prefers-reduced-motion:reduce){.tile.lv3,.tile.lv4,.tile.lv5,.tile.lv6,.tile .in::before{animation:none!important}}
+
+/* pick pupils by tapping the top-left corner of their tile */
+.tile.ticked .ck{display:grid}
+.tiles:not(.mini) .tile:not(.ticked):hover .ck{display:grid;opacity:.45}
+.tiles:not(.mini) .tile.ticked{box-shadow:0 0 0 5px #1aa251,0 0 18px 4px rgba(26,162,81,.55)!important}
+.tiles:not(.mini) .tile.ticked .ck{background:#1aa251;border-color:#fff;box-shadow:0 2px 6px rgba(0,0,0,.3)}
+#tools button .bdg{position:absolute;top:-7px;right:-7px;min-width:20px;height:20px;padding:0 5px;border-radius:10px;background:#1aa251;color:#fff;font:800 12px/20px "Baloo 2",sans-serif;box-shadow:0 2px 6px rgba(0,0,0,.3)}
+#tools button .bdg:empty{display:none}
+#tools [data-a="sel"]{position:relative}
+#tools [data-a="sel"].has{animation:pickpulse 1.6s ease-in-out infinite}
+@keyframes pickpulse{50%{box-shadow:0 0 0 4px rgba(26,162,81,.45)}}
 </style>
 <div class="sheet" id="sheet"></div>
 <div class="ov" id="ov"><div class="dlg" id="dlg"></div></div>

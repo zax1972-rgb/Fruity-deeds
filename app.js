@@ -577,12 +577,19 @@ function renderTilesOnly() {
     const t = e.target.closest(".tile"); if (!t) return; const id = t.dataset.id; SND.unlock();
     if (e.target.closest("[data-ab]")) { mutate(id, d => d.absent = !d.absent); setTimeout(renderTilesOnly, 20); return; }
     if (A.selMode) { A.sel.has(id) ? A.sel.delete(id) : A.sel.add(id); renderTilesOnly(); updGive(); tickSheet(); return; }
+    { const r = t.getBoundingClientRect(); if (!box.classList.contains("mini") && e.clientX - r.left < r.width * .28 && e.clientY - r.top < r.height * .22) { A.sel.has(id) ? A.sel.delete(id) : A.sel.add(id); SND.pop(); renderTilesOnly(); updGive(); return; } }
     if (e.target.closest("[data-fr]")) { openDetail(id); return; }
     openSheet([id], "ind", nm(A.P[id]));
   };
   updGive(); miniSync();
 }
-function updGive() { const g = $("#gcount"); if (g) g.textContent = A.sel.size; }
+function updGive() {
+  const g = $("#gcount"); if (g) g.textContent = A.sel.size;
+  const b = document.querySelector('#tools [data-a="sel"]'); if (!b) return;
+  let c = b.querySelector(".bdg"); if (!c) { c = document.createElement("span"); c.className = "bdg"; b.appendChild(c); }
+  const picked = !A.selMode && A.sel.size; c.textContent = picked ? A.sel.size : ""; b.classList.toggle("has", !!picked);
+  b.dataset.tip = picked ? `Give points to the ${A.sel.size} selected pupil${A.sel.size > 1 ? "s" : ""}` : "Select several";
+}
 function fitTiles() {
   const box = $("#tiles"); if (!box) return; const n = Math.max(1, visible().length);
   const top = ($("#banner")?.offsetHeight || 64) + ($("#gtabs")?.offsetHeight || 46);
@@ -595,6 +602,7 @@ document.addEventListener("fullscreenchange", () => { if (!document.fullscreenEl
 async function classAction(a, e) {
   SND.unlock(); const present = pupils().filter(p => !p.absent);
   if (a === "all") openSheet(present.map(p => p.id), "class", "Whole class (" + present.length + " present)");
+  if (a === "sel" && !A.selMode && A.sel.size) { openSheet([...A.sel], "grp", A.sel.size + " selected pupil" + (A.sel.size > 1 ? "s" : "")); sheetConfirm = true; return; }
   if (a === "sel") { A.wcMode = false; A.selMode = !A.selMode; A.sel.clear(); renderClass(); tickSheet(); }
   if (a === "wc") { A.wcMode = !A.wcMode; A.selMode = A.wcMode; A.sel = new Set(A.wcMode ? visible().filter(p => !p.absent).map(p => p.id) : []); renderClass(); tickSheet(); }
   if (a === "give") { if (!A.sel.size) return toast("Tick some pupils first."); openSheet([...A.sel], "grp", A.sel.size + " ticked pupils"); }
@@ -621,10 +629,10 @@ async function shuffleGroups() {
 }
 
 // ---------- skills sheet ----------
-let sheetTargets = [], sheetKind = "ind";
+let sheetTargets = [], sheetKind = "ind", sheetConfirm = false;
 function openSheet(ids, kind, label) {
   if (!ids.length) return toast("Nobody to give points to.");
-  sheetTargets = ids; sheetKind = kind; const S = SET(), one = ids.length === 1 ? A.P[ids[0]] : null;
+  sheetTargets = ids; sheetKind = kind; sheetConfirm = false; const S = SET(), one = ids.length === 1 ? A.P[ids[0]] : null;
   const sh = $("#sheet");
   sh.innerHTML = `<div class="hd">${one ? `<div class="f">${R.fruit(one.fruit)}</div>` : `<div class="f" style="font-size:40px;text-align:center">👥</div>`}<div class="grow"><h3 style="margin:0;display:flex;align-items:center;gap:8px;flex-wrap:wrap">${esc(label)}${one ? `<button class="shb" data-go="tracker" title="Open ${esc(nm(one))}'s tracker">📖 Tracker</button><button class="shb" data-go="profile" title="Open ${esc(nm(one))}'s profile">👤 Profile</button>` : ""}</h3><span class="muted">${one ? "Points now: " + pts(one) : "Points go to everyone listed"}</span></div><button class="btn" data-x="1">Close ✕</button></div>
   <h3>Skills</h3><div class="sk">${S.skills.map(k => `<button data-s="${esc(k.id)}"><span class="e">${esc(k.e)}</span>${esc(k.n)}<span class="v">+${+k.p}</span></button>`).join("") || `<span class="muted">Add skills in Setup.</span>`}</div>
@@ -635,6 +643,16 @@ function openSheet(ids, kind, label) {
     const gb = e.target.closest("[data-go]"); if (gb && one) { closeSheet(); if (gb.dataset.go === "tracker") { A.pid = one.id; go("tracker"); } else openDetail(one.id); return; }
     const s = e.target.closest("[data-s]"), b = e.target.closest("[data-b]");
     const kind = sheetKind === "class" ? (s ? "c+" : "c-") : sheetKind;
+    if ((s || b) && sheetConfirm) {
+      const k = s ? S.skills.find(x => x.id === s.dataset.s) : { ...S.beh.find(x => x.id === b.dataset.b), neg: true }; if (!k) return;
+      const n = sheetTargets.length, v = (k.neg ? "−" : "+") + Math.abs(+k.p), ex = e.clientX, ey = e.clientY;
+      sure(`Give <b>${v} ${esc(k.n)}</b> to the ${n} selected pupil${n > 1 ? "s" : ""}?<br><span class="muted">${esc(sheetTargets.map(i => A.P[i] ? nm(A.P[i]) : "").filter(Boolean).join(", "))}</span>`, "Yes, give it").then(ok => {
+        if (!ok) return;
+        award(sheetTargets, k, kind, { clientX: ex, clientY: ey });
+        A.sel.clear(); closeSheet(); renderTilesOnly(); updGive(); toast(`${v} ${k.n} given to ${n} pupil${n > 1 ? "s" : ""}.`);
+      });
+      return;
+    }
     if (s) { const k = S.skills.find(x => x.id === s.dataset.s); award(sheetTargets, k, kind, e); }
     if (b) { const k = S.beh.find(x => x.id === b.dataset.b); award(sheetTargets, { ...k, neg: true }, kind, e); }
     if ((s || b) && one) setTimeout(() => { const m = sh.querySelector(".muted"); if (m && A.P[one.id]) m.textContent = "Points now: " + pts(A.P[one.id]); }, 50);
