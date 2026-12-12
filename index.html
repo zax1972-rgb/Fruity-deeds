@@ -390,7 +390,7 @@ body{overscroll-behavior-y:contain;padding-left:env(safe-area-inset-left);paddin
   .fin-t{top:13vh}
 }
 
-.tlb{flex:none;width:44px;height:44px;padding:0;border:0;border-radius:11px;background:none;cursor:pointer;box-shadow:0 1px 4px rgba(0,0,0,.25)}.tlb img{width:100%;height:100%;border-radius:11px;display:block}.tlb:hover{transform:scale(1.06)}@media(max-width:600px){.tlb{width:38px;height:38px;order:2}}
+.tlb{position:relative;flex:none;width:42px;height:42px;padding:7px;border:0;border-radius:10px;background:#fff;display:grid;place-items:center;cursor:pointer;box-shadow:0 2px 6px rgba(0,0,0,.15);transition:transform .15s}.tlb svg{width:26px;height:26px;display:block}.tlb:hover{transform:translateY(-2px)}@media(max-width:699px){.tlb{width:38px;height:38px;padding:6px;order:4}body:has(.tlb:not([hidden])) .banner .tools{flex-basis:100%}#tlBtn{margin-left:auto}}
 .inst{flex:none;min-height:40px;border:0;border-radius:12px;padding:4px 12px;font-weight:800;color:#fff;background:rgba(255,255,255,.22);box-shadow:inset 0 0 0 1.5px rgba(255,255,255,.55)}
 .tools select{flex:none;width:auto;min-width:130px}
 @media (max-width:699px){
@@ -673,6 +673,61 @@ body.fs #nhelp{display:none}
 .hlbub button{display:block;margin:8px 0 0 auto;border:0;border-radius:999px;background:#7b2fbe;color:#fff;font-weight:800;padding:5px 14px;cursor:pointer}
 @keyframes hlbob{50%{transform:translateY(5px)}}
 @media (prefers-reduced-motion:reduce){.hlfirst{animation:none}}
+/* SchoolTilaawah league (same look as the app) */
+#tlLgOv{position:fixed;inset:0;z-index:3000;background:#fafafa;color:#111;overflow:auto;font-family:Inter,system-ui,Roboto,"Segoe UI",sans-serif;opacity:0;transform:translateY(16px);transition:opacity .3s,transform .3s}
+#tlLgOv.open{opacity:1;transform:none}
+#tlLgOv .lgBar{position:sticky;top:0;background:#fafafa;display:flex;align-items:center;justify-content:space-between;gap:10px;padding:14px 18px 8px;z-index:2}
+#tlLgOv .lgBar h1{flex:1;margin:0;font-size:28px;font-weight:700}
+#tlLgOv .lgBack,#tlLgOv .lgRef{width:46px;height:46px;border-radius:50%;border:2px solid #111;background:transparent;font-size:30px;line-height:1;color:#111;cursor:pointer;padding:0}
+#tlLgOv .lgRef{font-size:22px;border-color:#ccc}
+#tlLgOv .lgv{max-width:760px;margin:0 auto;padding:6px 18px 40px}
+#tlLgOv .note{color:#666;font-size:14px}
+#tlLgOv .lgMsg{border:1.5px solid #ddd;border-radius:14px;padding:14px 16px;background:#fff;color:#111;max-width:520px;margin:6px 0}
+#tlLgOv .lgMsg p{margin:0 0 8px;font-size:16px;line-height:1.35}#tlLgOv .lgMsg .lgBy{font-weight:600}#tlLgOv .lgMsg .dt{color:#777;margin:0;font-size:14px}
+#tlLgOv .lgHr{border:0;border-top:1px solid #ccc;margin:18px 0}
+#tlLgOv .lgTitle{display:flex;justify-content:space-between;align-items:center;gap:10px}
+#tlLgOv .lgTitle h2{margin:6px 0;font-size:clamp(22px,5.5vw,30px);font-weight:600;color:#111}
+#tlLgOv .lgTitle .cnt{display:flex;align-items:center;gap:6px;font-size:22px}
+#tlLgOv .lgTitle .cnt svg{width:26px;height:26px;fill:currentColor}
+#tlLgOv .lgLogo{height:1.3em;width:auto;vertical-align:-0.25em;margin-inline-end:10px}
+#tlLgOv .lgUpd{margin:2px 0 12px;font-size:14px}#tlLgOv .lgUpd span{opacity:.55}
+#tlLgOv .lgTot{display:flex;flex-wrap:wrap;align-items:baseline;gap:6px 18px;padding:10px 14px;margin:0 0 12px;background:#eef6f0;border:1px solid #cfe5d6;border-radius:12px;color:#13402a}
+#tlLgOv .lgTot span{flex-basis:100%;font-size:13px;opacity:.75}#tlLgOv .lgTot b{font-size:22px}#tlLgOv .lgTot small{font-size:12px;opacity:.7}
+#tlLgOv .lgTabs{display:flex;gap:10px;margin:8px 0 14px;flex-wrap:wrap}
+#tlLgOv .lgTabs button{border:0;border-radius:999px;padding:10px 20px;font:inherit;font-size:16px;background:#e8e8e8;color:#222;cursor:pointer;min-height:44px}
+#tlLgOv .lgTabs button.on{background:#fff;border:2px solid #e3e3e3;font-weight:700}
+#tlLgOv .lgTabs.sm button{min-height:36px;padding:6px 14px;font-size:14px}
+#tlLgOv .lgScope{margin-top:0}#tlLgOv .lgScope button{min-height:36px;padding:6px 14px;font-size:14px}
+#tlLgOv .lgT{width:100%;border-collapse:collapse;table-layout:fixed}
+#tlLgOv .lgT th{text-align:start;font-weight:400;opacity:.65;padding:6px 8px;border-top:2px solid #e6e6e6;border-bottom:2px solid #e6e6e6}
+#tlLgOv .lgT th:first-child{width:52px}#tlLgOv .lgT th:last-child{width:33%}
+#tlLgOv .lgT th:last-child,#tlLgOv .lgT td.v{text-align:end}
+#tlLgOv .lgT td{text-align:start;padding:10px 8px;border-bottom:2px solid #ececec;vertical-align:middle}
+#tlLgOv .lgT td.pos{width:52px;text-align:center;font-size:18px;opacity:.85}
+#tlLgOv .lgT .medal{width:30px;height:40px;display:block;margin:0 auto}
+#tlLgOv .lgT td.who{min-width:0}#tlLgOv .whow{display:flex;align-items:center;gap:12px;min-width:0}
+#tlLgOv .lgT .av{flex:none;width:38px;height:38px;border-radius:50%;display:grid;place-items:center;font-size:13px;font-weight:800;color:#222}
+#tlLgOv .lgT .av.fr{border-radius:0;background:none}#tlLgOv .lgT .av.fr svg{width:38px;height:38px}
+#tlLgOv .lgT .nm{flex:1;display:block;background:none;padding:0;text-align:start;font-size:17px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+#tlLgOv .lgT .nm .sub{display:block;font-size:12.5px;opacity:.6;font-weight:400;overflow:hidden;text-overflow:ellipsis}
+#tlLgOv .lgT td.v{font-size:18px;white-space:nowrap;font-variant-numeric:tabular-nums}#tlLgOv .lgT td.v small{font-size:12px;opacity:.6}
+#tlLgOv .lgT tr.clk{cursor:pointer}#tlLgOv .lgT tr.clk:hover td{background:#f1f5f2}
+#tlLgOv .tBadge{font-size:11px;font-weight:700;padding:1px 7px;border-radius:999px;background:#1f5c3a;color:#fff;vertical-align:2px}
+
+/* 1300 points: a little plane flies across the tile pulling a "ما شاء الله" banner */
+.tile .plane{position:absolute;z-index:7;top:9%;left:0;display:flex;align-items:center;pointer-events:none;white-space:nowrap;transform:translateX(-102%);animation:planefly 9s linear var(--pd,0s) infinite;filter:drop-shadow(0 2px 2px rgba(0,0,0,.25))}
+.tile .plane .pjet{width:clamp(34px,27cqw,84px);height:auto;flex:none;animation:planebob 1.6s ease-in-out infinite}
+.tile .plane .prope{width:clamp(6px,4cqw,14px);height:1.5px;background:#555;flex:none;order:2}
+.tile .plane .pban{order:1;font-family:"Amiri",serif;font-weight:700;font-size:clamp(12px,11cqw,28px);line-height:1.25;color:#7a1f8f;background:linear-gradient(#fffdf2,#ffeeb0);border:1.5px solid #e2b43a;padding:0 .45em .05em;border-radius:3px 7px 7px 3px;clip-path:polygon(0 0,100% 0,100% 100%,0 100%,6% 50%);animation:planewave .7s ease-in-out infinite alternate;transform-origin:right center}
+.tile .plane .pjet{order:3}
+.tile .plane .pprop{transform-origin:61.5px 15px;animation:planeprop .12s linear infinite}
+@keyframes planefly{0%{left:0;transform:translateX(-102%)}60%,100%{left:100%;transform:translateX(2%)}}
+@keyframes planebob{50%{transform:translateY(-3px) rotate(-2deg)}}
+@keyframes planewave{from{transform:skewY(-2deg) scaleY(.96)}to{transform:skewY(2deg) scaleY(1.02)}}
+@keyframes planeprop{50%{transform:scaleY(.25)}}
+.tiles.mini .plane{display:none}
+@media (prefers-reduced-motion:reduce){.tile .plane{animation:none;transform:none;left:auto;right:6%}.tile .plane *{animation:none!important}}
+#tlLgOv .lgT thead{display:table-header-group}#tlLgOv .lgT tbody{display:table-row-group}#tlLgOv .lgT tr{display:table-row}#tlLgOv .lgT td,#tlLgOv .lgT th{display:table-cell}
 </style>
 <div class="sheet" id="sheet"></div>
 <div class="ov" id="ov"><div class="dlg" id="dlg"></div></div>

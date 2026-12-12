@@ -163,15 +163,156 @@
     });
   }
 
+
+  // ---------- SchoolTilaawah league: the class's league and the whole madrasah's, drawn like the app ----------
+  const LGI = {
+    cls: `<svg viewBox="0 0 24 24"><rect x="3" y="13.5" width="5" height="7.5" rx="1" fill="#2f9be8"/><rect x="9.5" y="10.5" width="5" height="10.5" rx="1" fill="#2e9d5a"/><rect x="16" y="15.5" width="5" height="5.5" rx="1" fill="#ef5a8f"/><path d="M12 1.8l1.3 2.6 2.9.4-2.1 2 .5 2.9L12 8.3l-2.6 1.4.5-2.9-2.1-2 2.9-.4z" fill="#f5b400"/></svg>`,
+    sch: `<svg viewBox="0 0 24 24"><path d="M7 3h10v3.5a5 5 0 0 1-10 0z" fill="#f5b400"/><path d="M7 4.5H4.2a3 3 0 0 0 3.3 4M17 4.5h2.8a3 3 0 0 1-3.3 4" fill="none" stroke="#f5b400" stroke-width="1.6"/><rect x="10.8" y="11" width="2.4" height="4" fill="#d99a00"/><rect x="8" y="15" width="8" height="2.6" rx="1" fill="#2e9d5a"/><rect x="6.5" y="18.6" width="11" height="2.8" rx="1.2" fill="#23824a"/></svg>`
+  };
+  const MAPK = 'fd.tlmap', LG = { tab: 't', sv: 'c', cl: '' }, CACHE = {};
+  const p2 = (n) => String(n).padStart(2, '0');
+  const monKey = () => { const d = new Date(); return `${d.getFullYear()}-${p2(d.getMonth() + 1)}`; };
+  const monName = (m) => new Date(+m.slice(0, 4), +m.slice(5, 7) - 1, 1).toLocaleDateString('en-GB', { month: 'long', year: 'numeric' });
+  const nextMon = (m) => new Date(+m.slice(0, 4), +m.slice(5, 7), 1).toLocaleDateString('en-GB', { day: 'numeric', month: 'long' });
+  const fmtRd = (m) => { const h = Math.floor(m / 60), r = m % 60; return h ? `${h} <small>${h === 1 ? 'HR' : 'HRS'}</small>${h < 10 && r ? ` ${r} <small>min</small>` : ''}` : `${m} <small>min</small>`; };
+  const AVC = ['#e8f59a', '#ffe08a', '#d9f99d', '#f9a8d4', '#bbf7a0', '#a7f3c0', '#a5e4f7', '#fbcfe8', '#fef08a', '#c7d2fe'];
+  const ini = (n) => n.split(/\s+/).map((w) => w[0] || '').join('').slice(0, 2).toUpperCase();
+  const col = (n) => AVC[[...n].reduce((h, ch) => (h * 31 + ch.charCodeAt(0)) >>> 0, 7) % AVC.length];
+  const medal = (n) => { const c = [['#f6c445', '#c98a14'], ['#d9dde3', '#8d949e'], ['#e0915a', '#a35a2a']][n - 1];
+    return `<svg class="medal" viewBox="0 0 40 52" aria-label="${['Gold', 'Silver', 'Bronze'][n - 1]}"><path d="M9 1h8l5 16h-8z" fill="#3b5bdb"/><path d="M23 1h8l-5 16h-8z" fill="#e03131"/><path d="M14 1h3l5 16h-3zM26 1h-3l-5 16h3z" fill="#fff" opacity=".85"/><circle cx="20" cy="33" r="15" fill="${c[1]}"/><circle cx="20" cy="33" r="12" fill="${c[0]}"/><text x="20" y="38.5" text-anchor="middle" font-size="15" font-weight="800" fill="${c[1]}">${n}</text></svg>`; };
+  const avatar = (n, f) => { try { if (f && window.ART && window.ART.fruit) return `<span class="av fr">${window.ART.fruit(f)}</span>`; } catch (e) { } return `<span class="av" style="background:${col(n)}">${esc(ini(n))}</span>`; };
+  const CNT = (n) => `<span class="cnt"><svg viewBox="0 0 24 24"><circle cx="12" cy="6" r="3"/><circle cx="5" cy="18" r="3"/><circle cx="19" cy="18" r="3"/><path d="M12 9v4M12 13l-6 4M12 13l6 4" stroke="currentColor" stroke-width="2" fill="none"/></svg>${n}</span>`;
+  const when = (t) => new Date(t || Date.now()).toLocaleString('en-GB', { weekday: 'long', month: 'long', day: '2-digit', hour: 'numeric', minute: '2-digit' });
+  async function cached(key, ttl, fn, force) { const c = CACHE[key]; if (!force && c && Date.now() - c.at < ttl) return c; const v = await fn(); CACHE[key] = { v, at: Date.now() }; return CACHE[key]; }
+  async function school(force) {
+    return cached('sch', 864e5, async () => {
+      const q = await fs('POST', ':runQuery', { structuredQuery: { from: [{ collectionId: 'schools' }], where: { fieldFilter: { field: { fieldPath: 'name' }, op: 'EQUAL', value: { stringValue: TL.school } } }, limit: 1 } });
+      const sd = (q.find((x) => x.document) || {}).document; if (!sd) throw new Error(`${TL.school} was not found in SchoolTilaawah.`);
+      const s = obj(sd); s.classes = await list(`/schools/${s.id}/classes`); return s;
+    }, force);
+  }
+  const kidsOf = (cid, force) => cached('k:' + cid, 120000, () => list(`/classes/${cid}/students`), force);
+  const classDoc = (cid, force) => cached('c:' + cid, 120000, async () => obj(await fs('GET', `/classes/${cid}`)), force);
+  const getMap = () => { try { return JSON.parse(localStorage.getItem(MAPK) || '{}'); } catch (e) { return {}; } };
+  const setMap = (m) => { try { localStorage.setItem(MAPK, JSON.stringify(m)); } catch (e) { } };
+
+  function classTable(c, kids, at) {
+    const m = monKey(), key = LG.tab === 't' ? 'rd' : 'mem', joined = kids.filter((k) => k.dev);
+    const rows = kids.map((k) => ({ n: k.name || '', v: k.m === m ? (k[key] || 0) : 0, on: !!k.dev, t: !!k.teacher, f: k.fruit })).filter((r) => r.on || r.v).sort((a, b) => b.v - a.v || a.n.localeCompare(b.n));
+    const logo = document.getElementById('logoimg')?.src || '';
+    return `${c.msg ? `<div class="lgMsg"><p>${esc(c.msg).replace(/\n/g, '<br>')}</p>${c.teacher ? `<p class="lgBy">${esc(c.teacher)}</p>` : ''}<p class="dt">${new Date(c.msgT || Date.now()).toLocaleDateString('en-GB', { month: 'short', day: 'numeric', year: 'numeric' })}</p></div><hr class="lgHr">` : ''}
+      <div class="lgTitle"><h2>${logo ? `<img class="lgLogo" src="${esc(logo)}" alt="">` : ''}${esc(c.name || 'Class')}</h2>${CNT(joined.length)}</div>
+      <p class="lgUpd"><b>Last updated:</b> ${esc(when(at))} <span>(local time)</span> · ${monName(m)}, starts again on ${nextMon(m)}</p>
+      <div class="lgTot"><span>Class total this month</span><b>${fmtRd(kids.reduce((a, k) => a + (k.m === m ? k.rd || 0 : 0), 0))}</b><b>${kids.reduce((a, k) => a + (k.m === m ? k.mem || 0 : 0), 0)} <small>āyāt memorised</small></b></div>
+      <div class="lgTabs"><button data-lt="t" class="${LG.tab === 't' ? 'on' : ''}">Reading time</button><button data-lt="m" class="${LG.tab === 'm' ? 'on' : ''}">Memorised</button></div>
+      <table class="lgT"><thead><tr><th>Pos</th><th>Name</th><th>${LG.tab === 't' ? 'Time' : 'Āyāt'}</th></tr></thead><tbody>
+      ${rows.map((r, i) => `<tr><td class="pos">${i < 3 && r.v ? medal(i + 1) : i + 1}</td><td class="who"><div class="whow">${avatar(r.n, r.f)}<span class="nm">${esc(r.n)}${r.t ? ' <span class="tBadge">teacher</span>' : ''}</span></div></td>
+        <td class="v">${LG.tab === 't' ? fmtRd(r.v) : `${r.v} <small>āyāt</small>`}</td></tr>`).join('') || '<tr><td colspan="3" class="note">Nobody yet this month.</td></tr>'}</tbody></table>`;
+  }
+  function schoolTable(S, all, at) {
+    const m = monKey(), key = LG.tab === 't' ? 'rd' : 'mem', val = (k) => (k.m === m ? (k[key] || 0) : 0), byC = LG.sv === 'c';
+    const rows = byC
+      ? S.classes.map((c) => { const ks = all[c.id] || [], j = ks.filter((k) => k.dev).length, tot = ks.reduce((a, k) => a + val(k), 0), avg = j ? Math.round(tot / j) : 0;
+          return { id: c.id, n: c.name || 'Class', sub: `${c.teacher ? c.teacher + ' · ' : ''}${j} pupil${j === 1 ? '' : 's'} · ${LG.tab === 't' ? `${avg} min` : `${avg} āyāt`} each on average`, v: tot }; })
+      : S.classes.flatMap((c) => (all[c.id] || []).filter((k) => (k.dev || val(k)) && !k.teacher).map((k) => ({ n: k.name || '', sub: c.name, v: val(k), f: k.fruit })));
+    rows.sort((a, b) => b.v - a.v || a.n.localeCompare(b.n));
+    const pupils = S.classes.reduce((a, c) => a + (all[c.id] || []).filter((k) => k.dev).length, 0), logo = S.logo || document.getElementById('logoimg')?.src || '';
+    return `<div class="lgTitle"><h2>${logo ? `<img class="lgLogo" src="${esc(logo)}" alt="">` : ''}${esc(S.name || 'Whole school')}</h2>${CNT(pupils)}</div>
+      <p class="lgUpd"><b>Last updated:</b> ${esc(when(at))} <span>(local time)</span> · ${S.classes.length} classes · ${monName(m)}, starts again on ${nextMon(m)}</p>
+      <div class="lgTabs"><button data-sv="c" class="${byC ? 'on' : ''}">Classes</button><button data-sv="p" class="${byC ? '' : 'on'}">Pupils</button></div>
+      <div class="lgTabs sm"><button data-lt="t" class="${LG.tab === 't' ? 'on' : ''}">Reading time</button><button data-lt="m" class="${LG.tab === 'm' ? 'on' : ''}">Memorised</button></div>
+      <table class="lgT"><thead><tr><th>Pos</th><th>${byC ? 'Class' : 'Name'}</th><th>${byC ? 'Class total' : LG.tab === 't' ? 'Time' : 'Āyāt'}</th></tr></thead><tbody>
+      ${rows.map((r, i) => `<tr class="${r.id ? 'clk' : ''}"${r.id ? ` data-cl="${esc(r.id)}" title="See the pupils"` : ''}><td class="pos">${i < 3 && r.v ? medal(i + 1) : i + 1}</td><td class="who"><div class="whow">${r.id ? `<span class="av" style="background:${col(r.n)}">${esc(ini(r.n))}</span>` : avatar(r.n, r.f)}<span class="nm">${esc(r.n)}<span class="sub">${esc(r.sub)}</span></span></div></td>
+        <td class="v">${LG.tab === 't' ? fmtRd(r.v) : `${r.v} <small>āyāt</small>`}</td></tr>`).join('') || '<tr><td colspan="3" class="note">Nobody yet this month.</td></tr>'}</tbody></table>
+      ${byC ? '<p class="note">Classes are ranked by their total for the month — everyone in the class added together. Under each class is the average for each pupil. Tap a class to see its pupils.</p>' : ''}`;
+  }
+  function overlay() {
+    let ov = document.getElementById('tlLgOv'); if (ov) ov.remove();
+    ov = document.createElement('div'); ov.id = 'tlLgOv';
+    ov.innerHTML = `<div class="lgBar"><button class="lgBack" aria-label="Back">‹</button><h1>League</h1><button class="lgRef" aria-label="Update" title="Update">⟳</button></div><div class="lgv"><p class="note" style="text-align:center;margin-top:30vh">Loading the league…</p></div>`;
+    document.body.appendChild(ov); requestAnimationFrame(() => ov.classList.add('open'));
+    const close = () => { ov.remove(); removeEventListener('keydown', key); };
+    const key = (e) => { if (e.key === 'Escape') close(); };
+    addEventListener('keydown', key); ov.querySelector('.lgBack').onclick = close;
+    return { ov, body: ov.querySelector('.lgv'), close };
+  }
+  async function needSignIn() { if (S?.rt) return true; return await signInBox(); }
+  async function retry(e, again) {
+    if (e.message === 'signin' || e.code === 401 || e.code === 403) { S = null; saveS(); if (await signInBox(e.code === 403 ? errText({ error: { message: 'PERMISSION_DENIED' } }) : '')) return again(); return true; }
+    return false;
+  }
+  // which SchoolTilaawah class goes with the tracker class that is open: same name, or the teacher picks it once
+  async function pickClass(Sc, force) {
+    const app = A(), fd = app.classes?.[app.cid], map = getMap();
+    if (!force && map[app.cid] && Sc.classes.some((c) => c.id === map[app.cid])) return map[app.cid];
+    const n = norm(fd?.name), hit = !force && (Sc.classes.find((c) => norm(c.name) === n) || Sc.classes.find((c) => n && (norm(c.name).includes(n) || n.includes(norm(c.name)))));
+    if (hit) return hit.id;
+    const r = await app.dialog(`<h2>🏅 Which SchoolTilaawah class?</h2><p>Choose the SchoolTilaawah class that goes with <b>${esc(fd?.name || 'this class')}</b>. This is remembered on this device.</p>
+      <select name="c" style="width:100%">${Sc.classes.slice().sort((a, b) => (a.name || '').localeCompare(b.name || '')).map((c) => `<option value="${esc(c.id)}"${map[app.cid] === c.id ? ' selected' : ''}>${esc(c.name || c.id)}${c.teacher ? ' · ' + esc(c.teacher) : ''}</option>`).join('')}</select>
+      <div class="row" style="margin-top:14px"><button class="btn p" data-v="ok">Show the league</button><button class="btn" data-v="x">Cancel</button></div>`);
+    if (r.v !== 'ok' || !r.form.c) return null;
+    map[app.cid] = r.form.c; setMap(map); return r.form.c;
+  }
+  async function classLeague(force, cidIn) {
+    const app = A(); if (!app?.db || !await needSignIn()) return;
+    let O = null;
+    try {
+      const Sc = (await school()).v; if (!Sc.classes.length) throw new Error('There are no SchoolTilaawah classes yet.');
+      const cid = cidIn || await pickClass(Sc, false); if (!cid) return;
+      O = overlay();
+      const draw = async (f) => { const [c, k] = await Promise.all([classDoc(cid, f), kidsOf(cid, f)]);
+        O.body.innerHTML = `<div class="lgTabs lgScope"><button data-ch="1" title="Choose a different SchoolTilaawah class">Change class</button><button data-sc="s">Whole madrasah</button></div>` + classTable(c.v, k.v, k.at); };
+      await draw(force);
+      O.ov.querySelector('.lgRef').onclick = () => draw(true).catch((e) => app.toast(e.message, 4000));
+      O.body.onclick = async (e) => {
+        const t = e.target.closest('[data-lt]'); if (t) { LG.tab = t.dataset.lt; return draw(); }
+        if (e.target.closest('[data-sc]')) { O.close(); return schoolLeague(); }
+        if (e.target.closest('[data-ch]')) { const n = await pickClass(Sc, true); if (n) { O.close(); classLeague(false, n); } }
+      };
+    } catch (e) { O && O.close(); if (!await retry(e, () => classLeague(force, cidIn))) app.toast(e.message, 5000); }
+  }
+  async function schoolLeague(force) {
+    const app = A(); if (!app?.db || !await needSignIn()) return;
+    let O = null;
+    try {
+      O = overlay(); LG.cl = '';
+      const load = async (f) => { const Sc = await school(f), all = {}; let at = Date.now();
+        await Promise.all(Sc.v.classes.map(async (c) => { const k = await cached('k:' + c.id, 600000, () => list(`/classes/${c.id}/students`).catch(() => []), f); all[c.id] = k.v; at = Math.min(at, k.at); }));
+        return { S: Sc.v, all, at }; };
+      let D = await load(force);
+      const draw = async () => {
+        if (LG.cl) { const c = D.S.classes.find((x) => x.id === LG.cl); if (c) { const cd = await classDoc(c.id).catch(() => ({ v: c }));
+          O.body.innerHTML = `<div class="lgTabs"><button data-clx="1">← ${esc(D.S.name || 'All classes')}</button></div>` + classTable({ ...c, ...cd.v }, D.all[c.id] || [], D.at); return; } LG.cl = ''; }
+        O.body.innerHTML = schoolTable(D.S, D.all, D.at);
+      };
+      await draw();
+      O.ov.querySelector('.lgRef').onclick = async () => { try { D = await load(true); draw(); } catch (e) { app.toast(e.message, 4000); } };
+      O.body.onclick = (e) => {
+        const t = e.target.closest('[data-lt]'), v = e.target.closest('[data-sv]'), c = e.target.closest('[data-cl]');
+        if (t) { LG.tab = t.dataset.lt; return draw(); }
+        if (v) { LG.sv = v.dataset.sv; return draw(); }
+        if (e.target.closest('[data-clx]')) { LG.cl = ''; return draw(); }
+        if (c) { LG.cl = c.dataset.cl; O.ov.scrollTop = 0; return draw(); }
+      };
+    } catch (e) { O && O.close(); if (!await retry(e, () => schoolLeague(force))) app.toast(e.message, 5000); }
+  }
+
+  const TLICON = `<svg viewBox="0 0 24 24"><rect x="1" y="1" width="22" height="22" rx="5" fill="#1d3461"/><rect x="2.6" y="2.6" width="18.8" height="18.8" rx="3.6" fill="none" stroke="#e0b040" stroke-width=".7" opacity=".8"/><text x="12" y="15.6" text-anchor="middle" font-family="Amiri,'Traditional Arabic',serif" font-weight="700" font-size="10.5" fill="#f2c94c" direction="rtl">تلاوة</text></svg>`;   // flat version of the SchoolTilaawah app icon
   // the banner button (teachers and admins only)
   function button() {
     const app = A(), b = document.getElementById('banner'); if (!b) return;
     let btn = document.getElementById('tlBtn');
     const show = !!(app?.me && !app.parent && app.db);
-    if (!show) { if (btn) btn.hidden = true; return; }
-    if (!btn) { btn = document.createElement('button'); btn.id = 'tlBtn'; btn.className = 'tlb'; btn.type = 'button'; btn.innerHTML = '<img src="tilaawah-icon.png" alt="">'; btn.setAttribute('aria-label', 'Reading in SchoolTilaawah'); btn.dataset.tip = 'Approve points for reading in SchoolTilaawah'; btn.onclick = open; b.insertBefore(btn, document.getElementById('who')); }
+    if (!show) { [btn, document.getElementById('tlLgC'), document.getElementById('tlLgS')].forEach((x) => { if (x) x.hidden = true; }); return; }
+    if (!btn) { btn = document.createElement('button'); btn.id = 'tlBtn'; btn.className = 'tlb'; btn.type = 'button'; btn.innerHTML = TLICON; btn.setAttribute('aria-label', 'Reading in SchoolTilaawah'); btn.dataset.tip = 'Approve points for reading in SchoolTilaawah'; btn.onclick = open; b.insertBefore(btn, document.getElementById('who')); }
     btn.hidden = false;
+    [['tlLgC', 'cls', 'SchoolTilaawah league for this class', () => classLeague()], ['tlLgS', 'sch', 'SchoolTilaawah league for the whole madrasah: every class', () => schoolLeague()]].forEach(([id, ic, tip, go], i) => {
+      let x = document.getElementById(id);
+      if (!x) { x = document.createElement('button'); x.id = id; x.type = 'button'; x.className = 'tlb tlbi'; x.innerHTML = LGI[ic]; x.setAttribute('aria-label', tip); x.dataset.tip = tip; x.onclick = go;
+        (i ? document.getElementById('tlLgC') : btn).after(x); }
+      x.hidden = false;
+    });
   }
   setInterval(button, 1500); addEventListener('load', () => setTimeout(button, 800));
-  window.TILAAWAH_READING = { open };
+  window.TILAAWAH_READING = { open, classLeague, schoolLeague };
 })();

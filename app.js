@@ -560,7 +560,7 @@ function tileHTML(p, cr) {
   const cs = top ? Math.min(1, .5 + (v - 200) / 200) : 0;
   const mg = top ? Math.min(7, Math.floor((v - 200) / 100)) * 10 : 0; // minarets grow taller every 100 points
   return `<div class="tile ${lv ? "lv" + lv : ""} ${p.absent ? "away" : ""} ${A.sel.has(p.id) ? "ticked" : ""}" data-id="${esc(p.id)}" title="${R.LEVELN[lv]} level" style="--fc:${(R.BY[p.fruit] || R.FRUITS[0]).c}">
-   ${crown}${ros}<div class="in wx w-${wx}" style="--d:${(p.id.charCodeAt(0) % 10) / 10}s">${top ? `<i class="castles" style="height:${Math.round(cs * 56 * (120 + mg) / 120)}%;background-image:${R.mosqueUrl(p.fruit, mg)}"></i>` : ""}${v >= 60 ? `<i class="bunt"></i>` : ""}${fw}
+   ${crown}${ros}<div class="in wx w-${wx}" style="--d:${(p.id.charCodeAt(0) % 10) / 10}s">${top ? `<i class="castles" style="height:${Math.round(cs * 56 * (120 + mg) / 120)}%;background-image:${R.mosqueUrl(p.fruit, mg)}"></i>` : ""}${v >= 60 ? `<i class="bunt"></i>` : ""}${v >= 1300 ? PLANE_HTML.replace('class="plane"', `class="plane" style="--pd:${-((p.id.charCodeAt(0) * 7 + p.id.length * 3) % 9)}s"`) : ""}${fw}
    <span class="ck">✓</span><button class="ab" data-ab="1" title="${p.absent ? "Mark present" : "Mark absent"}" aria-label="${p.absent ? "Mark present" : "Mark absent"}">${R.TOOL.away}</button>
    <button class="fr ${mood}" data-fr="1" aria-label="Open ${esc(nm(p))}">${R.fruit(p.fruit)}</button>
    <div class="nm"><span>${esc(shortName(p))}</span>${(p.cm || []).length ? `<i title="Has comments">${R.TOOL.bubble}</i>` : ""}</div><div class="pt ${v < 0 ? "neg" : ""}">${v}</div>
@@ -815,6 +815,7 @@ function finale(top, o = {}) {
 A.finale = finale;
 
 // ---------- WHOLE SCHOOL: end-of-week finale and the live hall display ----------
+const PLANE_HTML = `<i class="plane" aria-hidden="true"><span class="prope"></span><span class="pban" lang="ar" dir="rtl">مَا شَاءَ ٱللَّٰه</span><svg class="pjet" viewBox="0 0 64 30"><path d="M4 15c0-2.2 2-3.6 5-3.6h34c6 0 13 1.6 17 3.6-4 2-11 3.6-17 3.6H9c-3 0-5-1.4-5-3.6z" fill="#fff" stroke="#3a4a63" stroke-width="1.2"/><path d="M28 12 20 1.5h6.5L40 12z" fill="#e8453c" stroke="#3a4a63" stroke-width="1"/><path d="M28 18 20 28.5h6.5L40 18z" fill="#c9362e" stroke="#3a4a63" stroke-width="1"/><path d="M5 12.6 2 4h5.5l6 8.4z" fill="#e8453c" stroke="#3a4a63" stroke-width="1"/><path d="M52 12.8c2.5.3 4.8 1 6.4 2.2-1.6.1-4.1 0-6.4-.3z" fill="#7fd3ff"/><g fill="#7fd3ff"><circle cx="22" cy="15" r="1.4"/><circle cx="27" cy="15" r="1.4"/><circle cx="32" cy="15" r="1.4"/><circle cx="37" cy="15" r="1.4"/><circle cx="42" cy="15" r="1.4"/></g><path d="M8 16.4h44" stroke="#2f9be8" stroke-width="1.2"/><g class="pprop"><ellipse cx="61.5" cy="15" rx="1.3" ry="7" fill="#3a4a63" opacity=".55"/></g></svg></i>`;
 const HALL_ICON = `<svg viewBox="0 0 24 24"><rect x="2.5" y="5" width="19" height="13" rx="2.2" fill="#7b2fbe"/><rect x="4.5" y="7" width="15" height="9" rx="1" fill="#2a0f52"/><path d="M8.2 14.6l1.3-3 1.4 1.6 1.1-3.4 1.2 3.4 1.4-1.6 1.3 3z" fill="#ffd700"/><path d="M9 21h6M12 18v3" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>`;
 async function allPupils() {
   const s = await A.db.collection("pupils").get();
