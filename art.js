@@ -1,5 +1,5 @@
 const NOOR_DPR = Math.min(2, window.devicePixelRatio || 1); /* cap canvas detail so phones stay smooth */
-/* Drawn artwork: fruit avatars, Islamic pattern frames, castles, icons, fireworks and sounds */
+/* Drawn artwork: fruit avatars, Islamic pattern frames, mosques, icons, fireworks and sounds */
 window.ART = (() => {
   const F = [
     ["apple", "Red apple", "#e5262f", "#ff8a80", "#8e0b14", "apple"],
@@ -256,9 +256,41 @@ window.ART = (() => {
     return `<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'><circle cx='32' cy='32' r='30' fill='#2b1a7a' stroke='#ffd54f' stroke-width='3'/><circle cx='32' cy='32' r='25' fill='none' stroke='#fff' stroke-width='1.5' stroke-dasharray='3 3'/><path d='${p}Z' fill='#ffd54f' stroke='#b8860b'/><circle cx='32' cy='32' r='9' fill='#ff5fa2' stroke='#fff' stroke-width='2'/><circle cx='32' cy='32' r='3.5' fill='#fff'/></svg>`; })();
   const BUNTING = `<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 120 20' preserveAspectRatio='none'><path d='M0 2 Q60 9 120 2' stroke='#7a4a10' stroke-width='.8' fill='none'/>${["#ff4d6d", "#ffd54f", "#4fc3f7", "#81c784", "#ba68c8", "#ff8a65"].map((c, i) => { const x = 4 + i * 19.5, y = 2 + 7 * Math.sin(Math.PI * (x + 5) / 120) * .9; return `<path d='M${x} ${y.toFixed(1)} L${x + 11} ${(y + .4).toFixed(1)} L${x + 5.5} ${(y + 12).toFixed(1)}Z' fill='${c}'/>`; }).join("")}</svg>`;
   const CASTLES = (() => {
-    const one = (x, w, h, roof, flag) => { const y = 120 - h; let cren = ""; for (let i = 0; i < 4; i++) cren += `<rect x='${x + i * w / 4 + w / 16}' y='${y - 5}' width='${w / 8}' height='6' fill='#f3e6c4'/>`;
-      return `<rect x='${x}' y='${y}' width='${w}' height='${h}' fill='#f6ecd2' stroke='#d8c49a'/>${cren}<path d='M${x - 3} ${y - 4} L${x + w / 2} ${y - 4 - w * .9} L${x + w + 3} ${y - 4}Z' fill='${roof}'/><path d='M${x + w / 2} ${y - 4 - w * .9} v-9' stroke='#7a4a10'/><path d='M${x + w / 2} ${y - 13 - w * .9} l8 2.5 l-8 2.5z' fill='${flag}'/>${[.3, .55, .8].map(f => `<rect x='${x + w / 2 - 2}' y='${y + h * f - 6}' width='4' height='7' rx='2' fill='#8a6a3a'/>`).join("")}`; };
-    return `<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 200 120' preserveAspectRatio='none'>${one(4, 22, 70, "#e94d8c", "#ffd54f")}${one(40, 18, 52, "#4f78e8", "#e94d8c")}<rect x='56' y='76' width='88' height='44' fill='#f6ecd2' stroke='#d8c49a'/>${one(82, 36, 96, "#7b2fbe", "#22c3c3")}${one(142, 18, 52, "#4f78e8", "#e94d8c")}${one(174, 22, 70, "#e94d8c", "#ffd54f")}<path d='M92 120 v-16 a8 8 0 0 1 16 0 v16z' fill='#8a5a2a'/></svg>`; })();
+    // Mosque skyline: big central dome, side domes, minarets with balconies and crescents
+    const cres = (x, y, s) => `<circle cx='${x}' cy='${y}' r='${s}' fill='#ffd54f'/><circle cx='${x + s * .45}' cy='${y - s * .2}' r='${s * .82}' fill='#bfe6ff'/>`;
+    const finial = (x, y, s) => `<path d='M${x} ${y} v-${s * 2.2}' stroke='#d4a017' stroke-width='${s * .35}'/><circle cx='${x}' cy='${y - s * .9}' r='${s * .45}' fill='#ffd54f'/><path d='M${x - s * .7} ${y - s * 2.6} a${s * .8} ${s * .8} 0 1 0 ${s * 1.4} 0 a${s * .62} ${s * .62} 0 1 1 -${s * 1.4} 0z' fill='#ffd54f'/>`;
+    const dome = (cx, base, w, h, g) => `<path d='M${cx - w / 2} ${base} C${cx - w * .68} ${base - h * .45} ${cx - w * .2} ${base - h * .68} ${cx} ${base - h} C${cx + w * .2} ${base - h * .68} ${cx + w * .68} ${base - h * .45} ${cx + w / 2} ${base}Z' fill='url(#${g})' stroke='#0d5a6e' stroke-width='.6'/><path d='M${cx - w * .28} ${base - h * .2} C${cx - w * .26} ${base - h * .55} ${cx - w * .1} ${base - h * .75} ${cx - w * .02} ${base - h * .86}' stroke='#fff' stroke-opacity='.55' stroke-width='${w * .05}' fill='none' stroke-linecap='round'/>${finial(cx, base - h, w * .07)}`;
+    const arch = (x, y, w, h, c) => `<path d='M${x} ${y + h} v-${h * .6} Q${x} ${y + h * .1} ${x + w / 2} ${y} Q${x + w} ${y + h * .1} ${x + w} ${y + h * .4} v${h * .6}z' fill='${c}'/>`;
+    const minaret = (x, w, top) => { const h = 120 - top;
+      return `<rect x='${x}' y='${top + 14}' width='${w}' height='${h - 14}' fill='url(#mw)' stroke='#d9cba6' stroke-width='.5'/><rect x='${x - 1.6}' y='${top + 30}' width='${w + 3.2}' height='2.6' rx='1' fill='#e7b93c'/><rect x='${x - 1.2}' y='${top + 32.6}' width='${w + 2.4}' height='1.2' fill='#3aa6a0'/><rect x='${x - 1.6}' y='${top + 58}' width='${w + 3.2}' height='2.4' rx='1' fill='#e7b93c'/>` +
+        `<rect x='${x + .6}' y='${top + 8}' width='${w - 1.2}' height='7' fill='#fbf6ea' stroke='#d9cba6' stroke-width='.5'/><rect x='${x - 1}' y='${top + 13.5}' width='${w + 2}' height='2' rx='.8' fill='#e7b93c'/>` +
+        `<path d='M${x} ${top + 8.5} L${x + w / 2} ${top - 6} L${x + w} ${top + 8.5}Z' fill='url(#md)' stroke='#0d5a6e' stroke-width='.5'/>${finial(x + w / 2, top - 6, 1.3)}` +
+        `${arch(x + w / 2 - 1.3, top + 40, 2.6, 5, '#2c6f8f')}${arch(x + w / 2 - 1.3, top + 68, 2.6, 5, '#2c6f8f')}`; };
+    return `<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 200 120' preserveAspectRatio='none'><defs>` +
+      `<linearGradient id='md' x1='0' x2='1'><stop offset='0' stop-color='#7fe3e0'/><stop offset='.45' stop-color='#1fa3b5'/><stop offset='1' stop-color='#0b5f7a'/></linearGradient>` +
+      `<linearGradient id='mg' x1='0' x2='1'><stop offset='0' stop-color='#fff1a8'/><stop offset='.45' stop-color='#f2b632'/><stop offset='1' stop-color='#a86d05'/></linearGradient>` +
+      `<linearGradient id='mw' x1='0' x2='1'><stop offset='0' stop-color='#ffffff'/><stop offset='1' stop-color='#eadfc4'/></linearGradient></defs>` +
+      minaret(6, 9, 18) + minaret(185, 9, 18) +
+      // side wings with small domes
+      `<rect x='20' y='84' width='160' height='36' fill='url(#mw)' stroke='#d9cba6' stroke-width='.6'/>` +
+      `<path d='M20 84 h160' stroke='#e7b93c' stroke-width='2'/>` +
+      [31, 169].map(c => dome(c, 84, 15, 15, 'md')).join("") +
+      `<rect x='42' y='70' width='116' height='16' fill='url(#mw)' stroke='#d9cba6' stroke-width='.6'/>` +
+      dome(62, 70, 22, 20, 'md') + dome(138, 70, 22, 20, 'md') +
+      minaret(46, 7, 34) + minaret(147, 7, 34) +
+      // main prayer hall and great dome
+      `<rect x='70' y='56' width='60' height='64' fill='url(#mw)' stroke='#d9cba6' stroke-width='.6'/>` +
+      `<rect x='76' y='46' width='48' height='11' fill='#fbf6ea' stroke='#d9cba6' stroke-width='.6'/>` +
+      [80, 88, 96, 104, 112].map(x => arch(x + 1, 48, 5, 7, '#2c6f8f')).join("") +
+      `<path d='M70 57 h60' stroke='#e7b93c' stroke-width='2.2'/>` +
+      dome(100, 47, 42, 35, 'mg') +
+      // arcade of arched windows and the great door
+      [24, 36, 152, 164].map(x => arch(x, 96, 7, 12, '#2c6f8f')).join("") +
+      [74, 117].map(x => arch(x, 72, 9, 16, '#2c6f8f')).join("") +
+      `<path d='M86 120 v-26 Q86 74 100 68 Q114 74 114 94 v26z' fill='#e7b93c'/>` +
+      `<path d='M89 120 v-24 Q89 78 100 72 Q111 78 111 96 v24z' fill='#1d4f6b'/>` +
+      `<path d='M100 72 v48' stroke='#e7b93c' stroke-width='.8'/>` +
+      `<path d='M20 119 h160' stroke='#c9b88d' stroke-width='2'/></svg>`; })();
   const TOOL = {
     people: `<svg viewBox="0 0 24 24" fill="currentColor"><circle cx="8" cy="8" r="3.2"/><circle cx="16.5" cy="9" r="2.6"/><path d="M2 19c0-3.6 2.7-6 6-6s6 2.4 6 6z"/><path d="M13.5 19c0-2.4-.8-4.2-2-5.3.9-.5 2-.8 3-.8 3 0 5.5 2.2 5.5 6.1z"/></svg>`,
     tick: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="4"/><path d="M7.5 12.5l3 3 6-7"/></svg>`,
