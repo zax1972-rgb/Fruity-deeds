@@ -1571,7 +1571,7 @@ function renderAdmin() {
   const C = Object.values(A.classes).sort((a, b) => (a.name || "").localeCompare(b.name || "")), S = A.set, b = A.brand || {};
   const sw = (k, t) => `<label class="sw" style="display:flex;margin:4px 0"><input type="checkbox" data-set="${k}" ${S[k] !== false ? "checked" : ""}>${t}</label>`;
   $("#view").innerHTML = `<div class="bar"><h2 class="grow" style="margin:0">Admin</h2><span class="muted">Only admin teachers can see this page.</span></div>
-  <div class="grid2">${celebCard()}${instCard()}
+  <div class="grid2">${celebCard()}${instCard()}${A.isOwner && window.TILAAWAH_READING ? `<div class="card" id="tlAdm"></div>` : ""}
   <div class="card"><h3>Classes</h3><div class="row"><input type="text" id="ncls" placeholder="e.g. Year 3 Maryam" class="grow"><button class="btn p" id="addcls">＋ Add class</button></div>
    <p class="muted">The year group is read from the class name (Reception, Year 1 … Year 6). Every pupil in a new class starts on 30 points.</p>
    ${C.map(c => `<div style="border:2px solid var(--line);border-radius:14px;padding:10px;margin:8px 0"><div class="row"><b class="grow">${esc(c.name)}</b><span class="chip">${YEARN[yearOf(c.name)]}</span></div>
@@ -1592,7 +1592,7 @@ function renderAdmin() {
    <div class="scroll"><table style="margin-top:8px"><thead><tr><th>Year</th><th>Half-term</th><th>Memorise up to</th><th>Qaaidah page</th><th></th></tr></thead><tbody>${(S.targets || []).map((t, i) => `<tr><td><select data-ty="${i}">${YEARN.map((y, j) => `<option value="${j}" ${+t.yr === j ? "selected" : ""}>${y}</option>`).join("")}</select></td><td><select data-th="${i}">${numOpts(6, t.ht)}</select></td><td><select data-tm="${i}"><option value="">—</option>${surahOpts(t.memo)}</select></td><td><input type="number" data-tq="${i}" value="${esc(t.qp || "")}" min="1" max="51" style="width:80px"></td><td><button class="btn sm r" data-tdel="${i}" aria-label="Delete">✕</button></td></tr>`).join("")}</tbody></table></div><button class="btn sm" id="tgadd">＋ Add target</button></div>
   <div class="card"><h3>Master export and restore</h3><p class="muted">Saves every class, pupil, result, point, comment, teacher, group and setting into one file.</p><label class="sw"><input type="checkbox" id="xcred">Include parent logins</label>
    <div class="row" style="margin-top:8px"><button class="btn p" id="xall">⬇ Master export</button><button class="btn" id="rall">⬆ Restore from file</button></div></div></div>`;
-  wireAdmin(C); wireCeleb(); wireInst();
+  wireAdmin(C); wireCeleb(); wireInst(); { const c = $("#tlAdm"); if (c && window.TILAAWAH_READING?.adminCard) window.TILAAWAH_READING.adminCard(c); }
 }
 async function newPupil(cid, first, last, email, yr) {
   const used = new Set(Object.values(A.P).filter(p => p.cid === cid).map(p => p.fruit));
@@ -1653,7 +1653,7 @@ function wireAdmin(C) {
     if (t.id === "tgadd") setS({ targets: [...(S.targets || []), { yr: 0, ht: htNow(), memo: "", qp: "" }] });
     if (k.tdel) setS({ targets: (S.targets || []).filter((_, i) => i != k.tdel) });
     
-    if (t.id === "xall") masterExport($("#xcred").checked);
+    if (t.id === "xall") pickExportClasses($("#xcred").checked);
     if (t.id === "rall") restore();
   };
   v.onchange = e => {
@@ -1738,13 +1738,28 @@ async function convert35(up) {
   }
   toast(`${n} scores changed.`);
 }
-async function masterExport(withCred) {
+// choose which classes go into the master export (all are ticked to start with)
+async function pickExportClasses(withCred) {
+  const cl = Object.values(A.classes).sort((a, b) => (a.name || "").localeCompare(b.name || ""));
+  const r = await dialog(`<h2>⬇ Master export</h2><p>Tick the classes to put in the backup. Teachers, setup and settings are always included.</p>
+    <div class="row" style="gap:8px;margin-bottom:6px"><button class="btn sm" type="button" data-xa="1">Tick all</button><button class="btn sm" type="button" data-xa="0">Untick all</button></div>
+    <div class="xclist">${cl.map(c => `<label class="sw"><input type="checkbox" name="c_${esc(c.id)}" checked> ${esc(c.name || "Class")}</label>`).join("")}</div>
+    <div class="row" style="margin-top:14px"><button class="btn p" data-v="go">⬇ Export</button><button class="btn" data-v="x">Cancel</button></div>`, d => {
+    d.addEventListener("click", e => { const b = e.target.closest("[data-xa]"); if (b) d.querySelectorAll('.xclist input').forEach(i => i.checked = b.dataset.xa === "1"); });
+  });
+  if (r.v !== "go") return;
+  const ids = cl.filter(c => r.form["c_" + c.id]).map(c => c.id);
+  if (!ids.length) return toast("Tick at least one class.");
+  masterExport(withCred, ids);
+}
+async function masterExport(withCred, only) {
   toast("Gathering everything…");
   const out = { app: "noor-tracker", v: 1, at: new Date().toISOString(), classes: {}, pupils: {}, setup: A.setup, settings: A.set, teachers: A.teachers, brand: A.brand };
-  for (const c of Object.values(A.classes)) { out.classes[c.id] = { ...c }; for (const p of await classPupils(c.id)) out.pupils[p.id] = { ...p }; }
+  for (const c of Object.values(A.classes)) { if (only && !only.includes(c.id)) continue; out.classes[c.id] = { ...c }; for (const p of await classPupils(c.id)) out.pupils[p.id] = { ...p }; }
   out.roles = {}; (await A.db.collection("roles").get()).docs.forEach(d => out.roles[d.id] = d.data()); out.owner = (await A.db.doc("meta/owner").get()).data() || null;
   if (withCred) { out.cred = {}; for (const id of Object.keys(out.pupils)) { const s = await A.db.doc("cred/" + id).get(); if (s.exists) out.cred[id] = s.data(); } }
-  save(`noor-tracker-backup-${today()}.json`, JSON.stringify(out));
+  const part = only && only.length < Object.keys(A.classes).length; if (part) out.partial = true;
+  save(`noor-tracker-backup-${today()}${part ? `-${only.length}-classes` : ""}.json`, JSON.stringify(out));
 }
 async function restore() {
   const f = await pickFile(".json,application/json"); if (!f) return; let d;

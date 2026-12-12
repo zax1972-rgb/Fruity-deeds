@@ -77,7 +77,8 @@
       let kids = []; try { kids = await list(`/classes/${c.id}/students`); } catch (e) { return; }
       for (const k of kids) {
         const wk = {}; if (k.w) wk[k.w] = k.wrd || 0; if (k.pw && !(k.pw in wk)) wk[k.pw] = k.pwrd || 0;
-        out.push({ src: c.id + '/' + k.id, name: k.name || '', cls: c.name || '', wk, up: k.up || 0 });
+        if (k.teacher) continue;
+        out.push({ src: c.id + '/' + k.id, name: k.name || '', cls: c.name || '', wk, up: k.up || 0, fd: k.fd || (String(k.id).startsWith('F') ? String(k.id).slice(1) : '') });
       }
     }));
     return out.sort((a, b) => a.cls.localeCompare(b.cls) || a.name.localeCompare(b.name));
@@ -87,14 +88,16 @@
   const pendingOf = (st, tp) => { const ap = tp?.tl?.ap || {}; let n = 0; for (const w in st.wk) n += Math.max(0, st.wk[w] - (ap[w] || 0)); return n; };
   // the tracker pupil linked to a SchoolTilaawah pupil: a saved link first, then the same full name, then a first name only one pupil has
   function matchAll(sts, tps) {
-    const bySrc = new Map(tps.filter((p) => p.tl?.src).map((p) => [p.tl.src, p]));
+    // links to SchoolTilaawah pupils who no longer exist (a deleted class) are dropped, so those pupils link again
+    const live = new Set(sts.map((st) => st.src)), byId = new Map(tps.map((p) => [p.id, p]));
+    const bySrc = new Map(tps.filter((p) => p.tl?.src && live.has(p.tl.src)).map((p) => [p.tl.src, p]));
     const full = new Map(), first = new Map();
     for (const p of tps) { const f = norm(`${p.first} ${p.last}`), fn = norm(p.first); full.set(f, full.has(f) ? null : p); first.set(fn, first.has(fn) ? null : p); }
     const used = new Set([...bySrc.values()].map((p) => p.id));
     for (const st of sts) {
       if (bySrc.has(st.src)) { st.tp = bySrc.get(st.src); st.linked = true; continue; }
       const n = norm(st.name), t = n.split(' ');
-      let c = full.get(n) || first.get(n) || null;   // "Aisha Khan" or just "Aisha"
+      let c = (st.fd && byId.get(st.fd)) || full.get(n) || first.get(n) || null;   // imported from this tracker first   // "Aisha Khan" or just "Aisha"
       if (!c && t.length > 1) { const f = first.get(t[0]); if (f && norm(f.last).startsWith(t[t.length - 1])) c = f; }   // "Aisha K"
       if (c && !used.has(c.id)) { st.tp = c; used.add(c.id); }
     }
@@ -279,6 +282,7 @@
     const pupils = S.classes.reduce((a, c) => a + (all[c.id] || []).filter((k) => !k.teacher).length, 0), logo = S.logo || document.getElementById('logoimg')?.src || '';
     return `<div class="lgTitle"><h2>${logo ? `<img class="lgLogo" src="${esc(logo)}" alt="">` : ''}${esc(S.name || 'Whole school')}</h2>${CNT(pupils)}</div>
       <p class="lgUpd"><b>Last updated:</b> ${esc(when(at))} <span>(local time)</span> · ${S.classes.length} classes · ${monName(m)}, starts again on ${nextMon(m)}</p>
+      ${S.id ? `<p class="lgUpd"><b>Madrasah code:</b> <span class="lgCode">${esc(String(S.id).replace(/(.{4})(?=.)/g, '$1-'))}</span> <span>(teachers type this in SchoolTilaawah if the app can't find the madrasah)</span></p>` : ''}
       <div class="lgTabs"><button data-sv="c" class="${byC ? 'on' : ''}">Classes</button><button data-sv="p" class="${byC ? '' : 'on'}">Pupils</button></div>
       <div class="lgTabs sm"><button data-lt="t" class="${LG.tab === 't' ? 'on' : ''}">Reading time</button><button data-lt="m" class="${LG.tab === 'm' ? 'on' : ''}">Memorised</button></div>
       <table class="lgT"><thead><tr><th>Pos</th><th>${byC ? 'Class' : 'Name'}</th><th>${byC ? 'Class total' : LG.tab === 't' ? 'Time' : 'Āyāt'}</th></tr></thead><tbody>
@@ -323,13 +327,14 @@
       O = overlay();
       const draw = async (f) => { const [c, k, tps] = await Promise.all([classDoc(cid, f), kidsOf(cid, f), trackerPupils(f)]);
         const tc = trackerClassOf({ ...(Sc.classes.find((x) => x.id === cid) || {}), id: cid }) || app.cid, kids = withTracker(k.v, tps.filter((p) => p.cid === tc));
-        O.body.innerHTML = `<div class="lgTabs lgScope"><button data-ch="1" title="Choose a different SchoolTilaawah class">Change class</button><button data-sc="s">Whole madrasah</button></div>` + classTable(c.v, kids, k.at); };
+        O.body.innerHTML = `<div class="lgTabs lgScope"><button data-ch="1" title="Choose a different SchoolTilaawah class">Change class</button><button data-sc="s">Whole madrasah</button><button data-rl="1" title="Link every SchoolTilaawah class to its Fruitful Deeds class again">Relink</button></div>` + classTable(c.v, kids, k.at); };
       await draw(force);
       O.ov.querySelector('.lgRef').onclick = () => school(true).then(() => draw(true)).catch((e) => app.toast(e.message, 4000));
       O.body.onclick = async (e) => {
         if (await binClick(e, () => draw(true))) return;
         const t = e.target.closest('[data-lt]'); if (t) { LG.tab = t.dataset.lt; return draw(); }
         if (e.target.closest('[data-sc]')) { O.close(); return schoolLeague(); }
+        if (e.target.closest('[data-rl]')) { setMap({}); forget(); O.close(); app.toast('Relinked: each SchoolTilaawah class is matched to its Fruitful Deeds class again.', 4000); return classLeague(true); }
         if (e.target.closest('[data-ch]')) { const n = await pickClass(Sc, true); if (n) { O.close(); classLeague(false, n); } }
       };
     } catch (e) { O && O.close(); if (!await retry(e, () => classLeague(force, cidIn))) app.toast(e.message, 5000); }
@@ -367,6 +372,27 @@
   }
 
   const TLICON = `<svg viewBox="0 0 24 24"><rect x="1" y="1" width="22" height="22" rx="5" fill="#1d3461"/><rect x="2.6" y="2.6" width="18.8" height="18.8" rx="3.6" fill="none" stroke="#e0b040" stroke-width=".7" opacity=".8"/><text x="12" y="15.6" text-anchor="middle" font-family="Amiri,'Traditional Arabic',serif" font-weight="700" font-size="10.5" fill="#f2c94c" direction="rtl">تلاوة</text></svg>`;   // flat version of the SchoolTilaawah app icon
+  // ---------- Admin (owner only): the SchoolTilaawah league's classes, each with a delete button ----------
+  function adminCard(el) {
+    const head = `<h3>🏆 SchoolTilaawah league classes</h3><p class="muted">Every class in the SchoolTilaawah league for ${esc(TL.school)}. Deleting a class removes it, its pupils, its QR code and its league from SchoolTilaawah for everyone. Your Fruitful Deeds classes and pupils are not changed.</p>`;
+    el.innerHTML = head + `<div class="row"><button class="btn p" data-ta="show">Show the league classes</button></div>`;
+    const show = async (force) => {
+      el.innerHTML = head + `<p class="muted">Loading…</p>`;
+      try {
+        if (!S?.rt && !await signInBox()) { el.innerHTML = head + `<div class="row"><button class="btn p" data-ta="show">Show the league classes</button></div>`; return; }
+        const Sc = await findSchool(force), cls = Sc.classes;
+        const counts = await Promise.all(cls.map((c) => cached('k:' + c.id, 120000, () => list(`/classes/${c.id}/students`).catch(() => []), force).then((k) => k.v.filter((x) => !x.teacher).length)));
+        el.innerHTML = head + `<p class="muted">Madrasah code: <b style="font-family:monospace;letter-spacing:1px">${esc(String(Sc.id).replace(/(.{4})(?=.)/g, '$1-'))}</b> · signed in to SchoolTilaawah as ${esc(S?.email || '')}</p>` +
+          (cls.length ? `<div class="tlAdmList">${cls.map((c, i) => `<div class="tlAdmRow"><div class="grow"><b>${esc(c.name || 'Class')}</b><br><span class="muted">${c.teacher ? esc(c.teacher) + ' · ' : ''}${counts[i]} pupil${counts[i] === 1 ? '' : 's'}</span></div><button class="btn sm r" data-dc="${esc(`${c.id}|${c.sid || ''}|${c.name || 'Class'}`)}">🗑 Delete class</button></div>`).join('')}</div>` : `<p class="muted">There are no classes in the league.</p>`) +
+          `<div class="row" style="margin-top:8px"><button class="btn sm" data-ta="re">⟳ Update</button></div>`;
+      } catch (e) { if (await retry(e, () => show(true))) return; el.innerHTML = head + `<p class="neg">${esc(e.message)}</p><div class="row"><button class="btn sm" data-ta="re">Try again</button></div>`; }
+    };
+    el.onclick = async (e) => {
+      if (e.target.closest('[data-dc]')) { await binClick(e, () => show(true)); return; }
+      const b = e.target.closest('[data-ta]'); if (b) show(b.dataset.ta === 're');
+    };
+  }
+
   // the banner button (teachers and admins only)
   function button() {
     const app = A(), b = document.getElementById('banner'); if (!b) return;
@@ -383,5 +409,5 @@
     });
   }
   setInterval(button, 1500); addEventListener('load', () => setTimeout(button, 800));
-  window.TILAAWAH_READING = { open, classLeague, schoolLeague };
+  window.TILAAWAH_READING = { open, classLeague, schoolLeague, adminCard };
 })();
