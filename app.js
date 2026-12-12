@@ -558,8 +558,9 @@ function tileHTML(p, cr) {
   const crown = cr != null ? `<div class="crown" title="${["Gold", "Silver", "Bronze"][cr]} crown this lesson">${R.crownSvg(["#ffd700", "#d7dde3", "#cd7f32"][cr])}</div>` : "";
   const ros = lv >= 2 ? `<i class="ro a"></i><i class="ro b"></i><i class="ro c"></i><i class="ro d"></i>` : "";
   const cs = top ? Math.min(1, .5 + (v - 200) / 200) : 0;
+  const mg = top ? Math.min(7, Math.floor((v - 200) / 100)) * 10 : 0; // minarets grow taller every 100 points
   return `<div class="tile ${lv ? "lv" + lv : ""} ${p.absent ? "away" : ""} ${A.sel.has(p.id) ? "ticked" : ""}" data-id="${esc(p.id)}" title="${R.LEVELN[lv]} level" style="--fc:${(R.BY[p.fruit] || R.FRUITS[0]).c}">
-   ${crown}${ros}<div class="in wx w-${wx}" style="--d:${(p.id.charCodeAt(0) % 10) / 10}s">${top ? `<i class="castles" style="height:${Math.round(cs * 56)}%;background-image:${R.mosqueUrl(p.fruit)}"></i>` : ""}${v >= 60 ? `<i class="bunt"></i>` : ""}${fw}
+   ${crown}${ros}<div class="in wx w-${wx}" style="--d:${(p.id.charCodeAt(0) % 10) / 10}s">${top ? `<i class="castles" style="height:${Math.round(cs * 56 * (120 + mg) / 120)}%;background-image:${R.mosqueUrl(p.fruit, mg)}"></i>` : ""}${v >= 60 ? `<i class="bunt"></i>` : ""}${fw}
    <span class="ck">✓</span><button class="ab" data-ab="1" title="${p.absent ? "Mark present" : "Mark absent"}" aria-label="${p.absent ? "Mark present" : "Mark absent"}">${R.TOOL.away}</button>
    <button class="fr ${mood}" data-fr="1" aria-label="Open ${esc(nm(p))}">${R.fruit(p.fruit)}</button>
    <div class="nm"><span>${esc(shortName(p))}</span>${(p.cm || []).length ? `<i title="Has comments">${R.TOOL.bubble}</i>` : ""}</div><div class="pt ${v < 0 ? "neg" : ""}">${v}</div>
