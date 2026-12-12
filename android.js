@@ -21,14 +21,18 @@
   };
   addEventListener("beforeinstallprompt", e => {
     e.preventDefault(); deferred = e;
-    show(async () => { if (!deferred) return; deferred.prompt(); try { const c = await deferred.userChoice; if (c && c.outcome === "accepted") drop(); } catch (x) { } deferred = null; });
+    show(() => NI.run()); NI.onchange && NI.onchange();
   });
-  addEventListener("appinstalled", drop);
+  addEventListener("appinstalled", () => { drop(); deferred = null; NI.got = true; NI.onchange && NI.onchange(); });
+  // Used by the Admin page's "Install the app on this device" card.
+  const iosTip = () => { const t = document.querySelector(".toast"), msg = "To install: tap the Share button (square with an arrow) at the top, then “Add to Home Screen”."; if (t) { t.textContent = msg; t.classList.add("show"); setTimeout(() => t.classList.remove("show"), 6000); } else alert(msg); };
+  const NI = window.NoorInstall = {
+    state: () => (standalone() || NI.got) ? "done" : deferred ? "ready" : ios ? "ios" : "wait",
+    run: async () => { if (deferred) { deferred.prompt(); try { const c = await deferred.userChoice; if (c && c.outcome === "accepted") { drop(); NI.got = true; } } catch (x) { } deferred = null; NI.onchange && NI.onchange(); } else if (ios) iosTip(); },
+    onchange: null
+  };
   // iPad / iPhone: Safari has no install prompt, so the icon explains the two taps instead.
-  if (ios && !standalone() && location.protocol === "https:") addEventListener("load", () => show(() => {
-    const t = document.querySelector(".toast"); const msg = "To install: tap the Share button (square with an arrow) at the top, then “Add to Home Screen”.";
-    if (t) { t.textContent = msg; t.classList.add("show"); setTimeout(() => t.classList.remove("show"), 6000); } else alert(msg);
-  }));
+  if (ios && !standalone() && location.protocol === "https:") addEventListener("load", () => show(iosTip));
 
   // 3. Android back button: close what is open, then go back to the Class page, then leave the app.
   const arm = () => { try { history.pushState({ noor: 1 }, "", location.href); } catch (e) { } };

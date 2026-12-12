@@ -146,6 +146,7 @@ td.n,th.n{text-align:right;font-variant-numeric:tabular-nums}
 .tile.away .ab{background:#555}
 .tile .crown{position:absolute;z-index:7;top:-9%;left:50%;width:30%;transform:translateX(-50%) rotate(-4deg);filter:drop-shadow(0 3px 3px rgba(0,0,0,.3));animation:crownbob 2s ease-in-out infinite}
 @keyframes crownbob{50%{transform:translateX(-50%) translateY(-3px) rotate(4deg)}}
+.tile .tfw{position:absolute;inset:0;width:100%;height:100%;z-index:2;pointer-events:none}
 .tile .fw{position:absolute;z-index:2;width:30px;height:30px;border-radius:50%;pointer-events:none;background:radial-gradient(circle,#fff 0 2px,transparent 3px),conic-gradient(from 0deg,#ff1744,#ffea00,#00e676,#2979ff,#d500f9,#ff1744);-webkit-mask:repeating-conic-gradient(#000 0 6deg,transparent 6deg 30deg);mask:repeating-conic-gradient(#000 0 6deg,transparent 6deg 30deg);animation:pop 1.8s ease-out infinite;opacity:0}
 @keyframes pop{0%{transform:scale(.1);opacity:1}70%{opacity:1}100%{transform:scale(1.6);opacity:0}}
 .bounce svg{animation:bounce 1s ease-in-out infinite}
@@ -423,7 +424,7 @@ body{overscroll-behavior-y:contain;padding-left:env(safe-area-inset-left);paddin
   box-shadow:0 20px 50px rgba(0,0,0,.45),inset 0 1px 0 rgba(255,255,255,.4);backdrop-filter:blur(6px)}
 .hcard.h1{flex-grow:1.25;max-width:38vw;min-height:76%;border-color:#ffd700;box-shadow:0 0 60px rgba(255,215,0,.45),0 20px 50px rgba(0,0,0,.45)}
 .hcard.h2{min-height:64%}.hcard.h3{min-height:58%}
-.hplace{position:absolute;z-index:4;top:-2.2vh;left:50%;transform:translateX(-50%);background:var(--c);color:#3b2400;font-weight:800;font-size:clamp(16px,3vh,34px);padding:.1em .9em;border-radius:999px;box-shadow:0 4px 14px rgba(0,0,0,.4)}
+.hplace{position:absolute;z-index:4;top:-2.2vh;right:1.2vw;left:auto;transform:none;background:var(--c);color:#3b2400;font-weight:800;font-size:clamp(16px,3vh,34px);padding:.1em .9em;border-radius:999px;box-shadow:0 4px 14px rgba(0,0,0,.4)}
 .hcard.h2 .hplace{color:#2d3640}
 .hfruit{position:relative;width:clamp(90px,18vh,220px);margin:4vh auto 0;animation:hbob 2.6s ease-in-out infinite}
 .hcard.h1 .hfruit{width:clamp(110px,23vh,280px)}
