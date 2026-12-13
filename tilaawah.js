@@ -454,6 +454,65 @@
       x.hidden = false;
     });
   }
+  // ---------- passes → SchoolTilaawah ----------
+  // Each pupil's passed tests (memorisation, recitation, Qaaidah, Bridge) are copied onto their SchoolTilaawah record
+  // (field "ps"), with where to memorise and read up to next time from their own weekly average. The app highlights
+  // the passed parts light green with the date and teacher, and puts a flashing marker at the next target.
+  const PSK = 'fd.psSent', PMK = 'fd.psMap', DAY = 864e5;
+  const jget = (k) => { try { return JSON.parse(localStorage.getItem(k) || '{}'); } catch (e) { return {}; } };
+  const jset = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { } };
+  function psOf(p) {
+    const app = A(), Nn = window.NOOR, mx = app.gmax(app.yearP(p)), ok = (t) => !t.ab && t.g / mx > 0.4;
+    const T = (p.tests || []).filter(ok).sort((a, b) => (a.d < b.d ? -1 : a.d > b.d ? 1 : 0));
+    const t = T.slice(-150).map((x) => x.ty === 'memo' || x.ty === 'recit' ? [x.ty === 'memo' ? 'm' : 'r', x.d, x.by || '', x.s, x.a, x.b]
+      : x.ty === 'qaidah' ? ['q', x.d, x.by || '', x.pg || 1, x.bx || 0] : x.ty === 'bridge' ? ['b', x.d, x.by || '', x.lv || ''] : null).filter(Boolean);
+    const since = Date.now() - 56 * DAY, weeks = (list) => Math.max(1, (Date.now() - new Date(list[0].d).getTime()) / (7 * DAY));
+    // memorisation: lines a week (new verses only), walked on in the tracker's own order from where they've reached
+    const prev = {}, mem = []; for (const x of T) if (x.ty === 'memo' && x.s && x.b) { const nv = Math.max(0, x.b - Math.max(prev[x.s] || 0, (x.a || 1) - 1)); prev[x.s] = Math.max(prev[x.s] || 0, x.b); if (new Date(x.d).getTime() >= since) mem.push({ d: x.d, l: nv * Nn.LINES[x.s - 1] / Nn.SURAH[x.s - 1][2] }); }
+    let mt = null, f = app.frontier(p);
+    { const lm = T.filter((x) => x.ty === 'memo' && x.s && x.b).pop(), mm = app.memMap(p);   // carry on from where they last memorised
+      if (lm) { let i = Nn.ORDER.indexOf(lm.s); while (i >= 0 && i < Nn.ORDER.length && (mm[Nn.ORDER[i]] || 0) >= Nn.SURAH[Nn.ORDER[i] - 1][2]) i++; if (i >= 0 && i < Nn.ORDER.length) f = { s: Nn.ORDER[i], v: mm[Nn.ORDER[i]] || 0 }; } }
+    if (f) { let L = mem.length ? mem.reduce((a, x) => a + x.l, 0) / weeks(mem) : (p.paceMode === 'day' ? (p.pace || 5) * 5 : p.pace || 5); const per = L;
+      let s2 = f.s, v = f.v, i = Nn.ORDER.indexOf(s2);
+      while (L > 0 && i < Nn.ORDER.length) { s2 = Nn.ORDER[i]; const tot = Nn.SURAH[s2 - 1][2], lpv = Nn.LINES[s2 - 1] / tot, need = (tot - v) * lpv;
+        if (L >= need) { L -= need; v = tot; if (L <= 0.01 || i === Nn.ORDER.length - 1) break; i++; v = 0; } else { v += Math.max(1, Math.floor(L / lpv)); L = 0; } }
+      mt = [s2, Math.min(v, Nn.SURAH[s2 - 1][2]), Math.round(per * 10) / 10]; }
+    // recitation: verses a week, on from the last recitation passed, in the mushaf's order
+    const rec = T.filter((x) => x.ty === 'recit' && x.s && x.b); let rt = null;
+    if (rec.length) { const w = rec.filter((x) => new Date(x.d).getTime() >= since), per = w.length ? w.reduce((a, x) => a + (x.b - (x.a || 1) + 1), 0) / weeks(w) : 0;
+      if (per) { const last = rec[rec.length - 1]; let s2 = last.s, v = last.b + Math.max(1, Math.round(per)); while (s2 < 114 && v > Nn.SURAH[s2 - 1][2]) { v -= Nn.SURAH[s2 - 1][2]; s2++; } rt = [s2, Math.min(v, Nn.SURAH[s2 - 1][2]), Math.round(per * 10) / 10]; } }
+    return { t, mt, rt };
+  }
+  async function psMap(force) {   // tracker pupil → their SchoolTilaawah record
+    const m = jget(PMK); if (!force && m.at && Date.now() - m.at < DAY) return m.v || {};
+    const v = {}; for (const st of await readPupils()) if (st.fd && !v[st.fd]) v[st.fd] = st.src;
+    jset(PMK, { at: Date.now(), v }); return v;
+  }
+  let psBusy = false;
+  async function psPush(pids, force) {   // send the passes that changed since last time
+    if (!S?.rt || psBusy) return 0; psBusy = true; let n = 0;
+    try {
+      const map = await psMap(force), sent = jget(PSK), app = A();
+      const ps = pids ? (await Promise.all(pids.map((id) => app.db.collection('pupils').doc(id).get()))).filter((d) => d.exists).map((d) => ({ id: d.id, ...d.data() }))
+        : (await app.db.collection('pupils').get()).docs.map((d) => ({ id: d.id, ...d.data() }));
+      for (const p of ps) {
+        const src = map[p.id]; if (!src) continue;
+        const o = psOf(p), body = JSON.stringify(o); if (!force && sent[p.id] === body) continue;
+        const [cid, sid] = src.split('/');
+        try { await fs('PATCH', `/classes/${cid}/students/${sid}`, { fields: { ps: { stringValue: JSON.stringify({ u: Date.now(), ...o }) } } }, '?updateMask.fieldPaths=ps'); sent[p.id] = body; n++; }
+        catch (e) { if (e.code === 404) { const m2 = jget(PMK); if (m2.v) delete m2.v[p.id]; jset(PMK, m2); } }
+      }
+      jset(PSK, sent);
+    } catch (e) { } finally { psBusy = false; }
+    return n;
+  }
+  // after a test is saved (or deleted), that pupil's passes go to SchoolTilaawah a few seconds later; everyone's once a day
+  const psT = {}; let psHooked = false;
+  function psHook() {
+    const app = A(); if (psHooked || !app?.mutate) return; psHooked = true; const orig = app.mutate;
+    app.mutate = function (pid, fn, ...rest) { const r = orig.call(this, pid, fn, ...rest); if (S?.rt && pid) { clearTimeout(psT[pid]); psT[pid] = setTimeout(() => psPush([pid]), 4000); } return r; };
+  }
+  setInterval(() => { psHook(); const app = A(); if (S?.rt && app?.me && !app.parent && app.db && Date.now() - (+localStorage.getItem('fd.psAll') || 0) > DAY / 4) { localStorage.setItem('fd.psAll', Date.now()); psPush(null).catch(() => { }); } }, 20000);
   setInterval(button, 1500); addEventListener('load', () => setTimeout(button, 800));
-  window.TILAAWAH_READING = { open, classLeague, schoolLeague, adminCard, pruneLeague };
+  window.TILAAWAH_READING = { psPush, psOf, open, classLeague, schoolLeague, adminCard, pruneLeague };
 })();
