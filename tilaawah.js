@@ -78,7 +78,9 @@
       for (const k of kids) {
         const wk = {}; if (k.w) wk[k.w] = k.wrd || 0; if (k.pw && !(k.pw in wk)) wk[k.pw] = k.pwrd || 0;
         if (k.teacher) continue;
-        out.push({ src: c.id + '/' + k.id, name: k.name || '', cls: c.name || '', wk, up: k.up || 0, fd: k.fd || (String(k.id).startsWith('F') ? String(k.id).slice(1) : '') });
+        // how much of each week was the Audio Qaaidah (wqd) or the Bridge to Quraan (wbr): it is already inside the week's total
+        const wq = {}, wb = {}; if (k.w) { wq[k.w] = k.wqd || 0; wb[k.w] = k.wbr || 0; } if (k.pw && !(k.pw in wq)) { wq[k.pw] = k.pwqd || 0; wb[k.pw] = k.pwbr || 0; }
+        out.push({ src: c.id + '/' + k.id, name: k.name || '', cls: c.name || '', wk, wq, wb, up: k.up || 0, fd: k.fd || (String(k.id).startsWith('F') ? String(k.id).slice(1) : '') });
       }
     }));
     return out.sort((a, b) => a.cls.localeCompare(b.cls) || a.name.localeCompare(b.name));
@@ -86,6 +88,14 @@
 
   // ---------- what is still to approve ----------
   const pendingOf = (st, tp) => { const ap = tp?.tl?.ap || {}; let n = 0; for (const w in st.wk) n += Math.max(0, st.wk[w] - (ap[w] || 0)); return n; };
+  // the time waiting for approval, split into Qur'an, Audio Qaaidah and Bridge to Quraan (one approval covers all three)
+  const KINDS = [['qd', 'wq', 'aq', 'the Audio Qaaidah', '🔤'], ['br', 'wb', 'ab', 'the Bridge to Quraan', '🌉']];
+  function splitOf(st, tp) {
+    const tot = pendingOf(st, tp), tl = tp?.tl || {}, o = { tot }; let left = tot;
+    for (const [k, wf, af] of KINDS) { const ap = tl[af] || {}; let n = 0; for (const w in (st[wf] || {})) n += Math.max(0, (st[wf][w] || 0) - (ap[w] || 0)); o[k] = Math.min(n, left); left -= o[k]; }
+    o.qr = left; return o;
+  }
+  const splitTxt = (x) => (x.qd || x.br) ? `<br><span class="muted" style="font-size:.86em">${[x.qr ? `Qur'an ${hm(x.qr)}` : '', x.qd ? `Qaaidah ${hm(x.qd)}` : '', x.br ? `Bridge ${hm(x.br)}` : ''].filter(Boolean).join(' · ')}</span>` : '';
   // the tracker pupil linked to a SchoolTilaawah pupil: a saved link first, then the same full name, then a first name only one pupil has
   function matchAll(sts, tps) {
     // links to SchoolTilaawah pupils who no longer exist (a deleted class) are dropped, so those pupils link again
@@ -106,15 +116,22 @@
   async function approve(st, give) {
     const app = A(), tp = st.tp; if (!tp) return;
     const mins = pendingOf(st, tp), pts = give ? Math.floor(mins / MIN_PER_PT) : 0, use = give ? pts * MIN_PER_PT : mins;   // leftover minutes (under 3) wait for next time
-    const weeks = Object.keys(st.wk).sort();
-    await app.mutate(tp.id, (d) => {
-      const tl = d.tl = d.tl && d.tl.src === st.src ? d.tl : { src: st.src, ap: {} }; tl.ap = tl.ap || {};
+    const weeks = Object.keys(st.wk).sort(), sp = splitOf(st, tp);
+    // the points are given separately for the Qaaidah, the Bridge and the Qur'an, so the pupil's record shows what they read
+    const pq = give ? Math.floor(sp.qd / MIN_PER_PT) : 0, pb = give ? Math.floor(sp.br / MIN_PER_PT) : 0, pr = pts - pq - pb;
+    const entries = [[pr, sp.qr || (use - sp.qd - sp.br), 'Reading Qur\'an in SchoolTilaawah', '📖'], [pq, sp.qd, 'Reading the Audio Qaaidah in SchoolTilaawah', '🔤'], [pb, sp.br, 'Reading the Bridge to Quraan in SchoolTilaawah', '🌉']];
+    const mark = (tl) => {
+      tl.ap = tl.ap || {};
       let left = use; for (const w of weeks) { const a = Math.min(left, Math.max(0, st.wk[w] - (tl.ap[w] || 0))); tl.ap[w] = (tl.ap[w] || 0) + a; left -= a; }
-      for (const w of Object.keys(tl.ap).sort().slice(0, -6)) delete tl.ap[w];   // only the last few weeks are needed
-      if (pts > 0) { d.log = d.log || []; d.log.push({ i: nid(), t: Date.now(), v: pts, r: `Reading in SchoolTilaawah (${hm(use)})`, e: '📖', k: 'ind', by: app.me?.name || 'Teacher' }); }
+      for (const [k, wf, af] of KINDS) { tl[af] = tl[af] || {}; let left2 = sp[k]; for (const w of Object.keys(st[wf] || {}).sort()) { const a = Math.min(left2, Math.max(0, (st[wf][w] || 0) - (tl[af][w] || 0))); tl[af][w] = (tl[af][w] || 0) + a; left2 -= a; } }
+      for (const f of ['ap', 'aq', 'ab']) if (tl[f]) for (const w of Object.keys(tl[f]).sort().slice(0, -6)) delete tl[f][w];   // only the last few weeks are needed
+    };
+    await app.mutate(tp.id, (d) => {
+      const tl = d.tl = d.tl && d.tl.src === st.src ? d.tl : { src: st.src, ap: {} }; mark(tl);
+      if (pts > 0) { d.log = d.log || []; for (const [v, m, r, e] of entries) if (v > 0) d.log.push({ i: nid(), t: Date.now(), v, r: `${r} (${hm(m)})`, e, k: 'ind', by: app.me?.name || 'Teacher' }); }
     });
     tp.tl = tp.tl && tp.tl.src === st.src ? tp.tl : { src: st.src, ap: {} };   // (local copy for the list)
-    let left = use; tp.tl.ap = tp.tl.ap || {}; for (const w of weeks) { const a = Math.min(left, Math.max(0, st.wk[w] - (tp.tl.ap[w] || 0))); tp.tl.ap[w] = (tp.tl.ap[w] || 0) + a; left -= a; }
+    mark(tp.tl);
     return pts;
   }
   async function link(st, tps, pid) {
@@ -154,15 +171,15 @@
     const rows = () => {
       const vis = sts.filter((st) => showAll || pendingOf(st, st.tp) > 0);
       return vis.map((st) => {
-        const i = sts.indexOf(st), m = pendingOf(st, st.tp), pts = Math.floor(m / MIN_PER_PT);
+        const i = sts.indexOf(st), m = pendingOf(st, st.tp), pts = Math.floor(m / MIN_PER_PT), sp = m ? splitOf(st, st.tp) : {};
         return `<tr data-i="${i}"><td><b>${esc(st.name)}</b><br><span class="muted">${esc(st.cls)}</span></td>
-          <td>${m ? `<b>${hm(m)}</b>` : '<span class="muted">nothing new</span>'}</td><td><b style="color:#1faa59">${pts ? '+' + pts : ''}</b></td>
+          <td>${m ? `<b>${hm(m)}</b>${splitTxt(sp)}` : '<span class="muted">nothing new</span>'}</td><td><b style="color:#1faa59">${pts ? '+' + pts : ''}</b></td>
           <td><select data-l="${i}" style="max-width:190px">${opts(st)}</select>${st.tp && !st.linked ? '<br><span class="muted">matched by name</span>' : ''}</td>
           <td style="white-space:nowrap">${st.tp && m ? `<button class="btn sm p" data-ok="${i}"${pts ? '' : ' disabled title="Under 3 minutes: it waits for more reading"'}>Approve</button> <button class="btn sm r" data-no="${i}">Don't approve</button>` : ''}</td></tr>`;
       }).join('') || `<tr><td colspan="5" class="muted">No reading waiting for approval.</td></tr>`;
     };
     await app.dialog(`<h2>📖 Reading in SchoolTilaawah</h2>
-      <p class="muted">Time read in the SchoolTilaawah app since it was last approved. Every hour is worth ${PTS_HR} points (1 point for every 3 minutes). Approve, or don't approve, each pupil's time. SchoolTilaawah keeps the last two weeks, so approve at least once a fortnight.</p>
+      <p class="muted">Time read in the SchoolTilaawah app since it was last approved: the Qur'an, the Audio Qaaidah and the Bridge to Quraan together, with the Qaaidah and Bridge shown underneath. One approval covers all of a pupil's reading. Every hour is worth ${PTS_HR} points (1 point for every 3 minutes). Approve, or don't approve, each pupil's time. SchoolTilaawah keeps the last two weeks, so approve at least once a fortnight.</p>
       <div class="row" style="gap:8px;margin-bottom:8px"><button class="btn sm p" id="tlAll">Approve everyone shown</button><label class="sw"><input type="checkbox" id="tlShow"> Show pupils with nothing new</label><span class="grow"></span><span class="muted">${esc(S?.email || '')}</span> <button class="btn sm" id="tlOut">Sign out of SchoolTilaawah</button></div>
       <div style="max-height:60vh;overflow:auto"><table class="stack"><thead><tr><th>SchoolTilaawah pupil</th><th>Time read</th><th>Points</th><th>Fruitful Deeds pupil</th><th></th></tr></thead><tbody id="tlRows">${rows()}</tbody></table></div>
       <div class="row" style="margin-top:12px"><button class="btn" data-v="x">Close</button></div>`, (d, close) => {
