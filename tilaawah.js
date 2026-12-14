@@ -466,7 +466,7 @@
     const app = A(), Nn = window.NOOR, mx = app.gmax(app.yearP(p)), ok = (t) => !t.ab && t.g / mx > 0.4;
     const T = (p.tests || []).filter(ok).sort((a, b) => (a.d < b.d ? -1 : a.d > b.d ? 1 : 0));
     const t = T.slice(-150).map((x) => x.ty === 'memo' || x.ty === 'recit' ? [x.ty === 'memo' ? 'm' : 'r', x.d, x.by || '', x.s, x.a, x.b]
-      : x.ty === 'qaidah' ? ['q', x.d, x.by || '', x.pg || 1, x.bx || 0] : x.ty === 'bridge' ? ['b', x.d, x.by || '', x.lv || ''] : null).filter(Boolean);
+      : x.ty === 'qaidah' ? ['q', x.d, x.by || '', x.pg || 1, x.bx || 0, x.c || ''] : x.ty === 'bridge' ? ['b', x.d, x.by || '', x.lv || '', x.c || ''] : null).filter(Boolean);   // x.c: the teacher's comment, shown on that page / section
     const since = Date.now() - 56 * DAY, weeks = (list) => Math.max(1, (Date.now() - new Date(list[0].d).getTime()) / (7 * DAY));
     // memorisation: lines a week (new verses only), walked on in the tracker's own order from where they've reached
     const prev = {}, mem = []; for (const x of T) if (x.ty === 'memo' && x.s && x.b) { const nv = Math.max(0, x.b - Math.max(prev[x.s] || 0, (x.a || 1) - 1)); prev[x.s] = Math.max(prev[x.s] || 0, x.b); if (new Date(x.d).getTime() >= since) mem.push({ d: x.d, l: nv * Nn.LINES[x.s - 1] / Nn.SURAH[x.s - 1][2] }); }
@@ -482,7 +482,12 @@
     const rec = T.filter((x) => x.ty === 'recit' && x.s && x.b); let rt = null;
     if (rec.length) { const w = rec.filter((x) => new Date(x.d).getTime() >= since), per = w.length ? w.reduce((a, x) => a + (x.b - (x.a || 1) + 1), 0) / weeks(w) : 0;
       if (per) { const last = rec[rec.length - 1]; let s2 = last.s, v = last.b + Math.max(1, Math.round(per)); while (s2 < 114 && v > Nn.SURAH[s2 - 1][2]) { v -= Nn.SURAH[s2 - 1][2]; s2++; } rt = [s2, Math.min(v, Nn.SURAH[s2 - 1][2]), Math.round(per * 10) / 10]; } }
-    return { t, mt, rt };
+    // every surah memorised in full (from any test, or marked as known), with the date it was completed when there is one
+    const sd = []; { const mm = app.memMap(p);
+      for (const k in mm) { const sN = +k, full = Nn.SURAH[sN - 1][2]; if ((mm[k] || 0) < full) continue;
+        const done = (p.tests || []).filter((x) => x.ty === 'memo' && !x.ab && x.s === sN && x.b >= full).map((x) => x.d).sort()[0] || '';
+        sd.push(done ? [sN, done] : [sN]); } }
+    return { t, mt, rt, sd };
   }
   async function psMap(force) {   // tracker pupil → their SchoolTilaawah record
     const m = jget(PMK); if (!force && m.at && Date.now() - m.at < DAY) return m.v || {};
