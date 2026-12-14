@@ -522,7 +522,7 @@
     const app = A(); if (psHooked || !app?.mutate) return; psHooked = true; const orig = app.mutate;
     app.mutate = function (pid, fn, ...rest) { const r = orig.call(this, pid, fn, ...rest); if (S?.rt && pid) { clearTimeout(psT[pid]); psT[pid] = setTimeout(() => psPush([pid]), 4000); } return r; };
   }
-  setInterval(() => { psHook(); const app = A(); if (S?.rt && app?.me && !app.parent && app.db && Date.now() - (+localStorage.getItem('fd.psAll') || 0) > DAY / 4) { localStorage.setItem('fd.psAll', Date.now()); psPush(null).catch(() => { }); } }, 20000);
+  setInterval(() => { psHook(); const app = A(); if (S?.rt && app?.me && !app.parent && app.db && Date.now() - (+localStorage.getItem('fd.psAll2') || 0) > DAY / 4) { localStorage.setItem('fd.psAll2', Date.now()); psPush(null).catch(() => { }); } }, 20000);
   setInterval(button, 1500); addEventListener('load', () => setTimeout(button, 800));
   window.TILAAWAH_READING = { psPush, psOf, open, classLeague, schoolLeague, adminCard, pruneLeague };
 })();
