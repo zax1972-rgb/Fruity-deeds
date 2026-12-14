@@ -1121,7 +1121,6 @@ function trackerBody(p) {
     <div class="muted" id="tlast" style="margin:-2px 0 6px"></div>
     <div class="row qbox" id="tq" style="display:none"><label class="f grow" style="max-width:100%">Page<select id="tqp">${qOpts(q.pg || 1)}</select></label><label class="f">Box<select id="tqb" ${qp?.b ? "" : "disabled"}>${qp?.b ? numOpts(qp.b, q.bx) : "<option>—</option>"}</select></label></div>
     <div class="row" id="tbl" style="display:none"><label class="f grow">Level<select id="tblv"></select></label></div>
-    <div class="row" id="tcmR" style="display:none"><label class="f grow">Comment for the pupil (shown on their Qaaidah / Bridge in SchoolTilaawah)<input type="text" id="tcm" maxlength="140" placeholder="e.g. Well done! Practise the long vowels."></label></div>
     <div class="row"><label class="f">Grade<select id="tg">${numOpts(mx, mx)}</select></label><label class="sw" style="margin-top:18px"><input type="checkbox" id="tab">Absent on test day</label></div>
     <div class="row" style="margin-top:6px"><label class="f grow qbox">${y <= 2 ? "Qaaidah principle to focus on" : "Tajweed rule to focus on"}<select id="focus"><option value="">—</option>${focusList.map(f => `<option ${p.focus === f ? "selected" : ""}>${esc(f)}</option>`).join("")}</select></label></div>
     <button class="btn p" id="tsave" style="margin-top:10px">Save result</button>
@@ -1191,7 +1190,7 @@ function wireTracker(p) {
     const LT = (() => { let L = null; ((A.P[id] || p).tests || []).forEach(x => { if (x.ty === t && !x.ab && (!L || x.d >= L.d)) L = x; }); return L; })();
     if (t === "qaidah" && LT?.pg) { $("#tqp").value = LT.pg; boxes($("#tqp"), $("#tqb")); if (LT.bx && !$("#tqb").disabled) $("#tqb").value = LT.bx; }
     const tl = $("#tlast"), anchor = t === "qaidah" ? $("#tq") : t === "bridge" ? $("#tbl") : $("#tsurah"); if (tl && anchor) anchor.after(tl);
-    lastNote(); $("#tsurah").style.display = t === "memo" || t === "recit" ? "" : "none"; $("#tq").style.display = t === "qaidah" ? "" : "none"; $("#tcmR").style.display = t === "qaidah" || t === "bridge" ? "" : "none"; $("#tbl").style.display = t === "bridge" || t === "recit" ? "" : "none";
+    lastNote(); $("#tsurah").style.display = t === "memo" || t === "recit" ? "" : "none"; $("#tq").style.display = t === "qaidah" ? "" : "none"; $("#tbl").style.display = t === "bridge" || t === "recit" ? "" : "none";
     if (t === "bridge") $("#tblv").innerHTML = S.bridge.map(x => `<option ${p.lv?.b?.l === x ? "selected" : ""}>${esc(x)}</option>`).join("");
     if (t === "recit") $("#tblv").innerHTML = S.recit.map(x => `<option ${p.lv?.r?.l === x ? "selected" : ""}>${esc(x)}</option>`).join("");
     if (t === "bridge" || t === "recit") { let L = null; ((A.P[id] || p).tests || []).forEach(x => { if (x.ty === t && x.lv && (!L || x.d >= L.d)) L = x; }); if (L && [...$("#tblv").options].some(o => o.value === L.lv)) $("#tblv").value = L.lv; }
@@ -1209,7 +1208,6 @@ function wireTracker(p) {
     if (t.ty === "memo" || t.ty === "recit") { t.s = +su.value; t.a = +ta.value; t.b = +tb.value; if (t.b < t.a) return toast("'To verse' must be after 'From verse'."); }
     if (t.ty === "qaidah") { t.pg = +$("#tqp").value; t.bx = $("#tqb").disabled ? 0 : +$("#tqb").value; mutate(id, d => { d.lv = d.lv || {}; d.lv.q = { ...(d.lv.q || {}), on: true, pg: t.pg, bx: t.bx }; }); }
     if (t.ty === "bridge" || t.ty === "recit") { t.lv = $("#tblv").value; const k = t.ty === "bridge" ? "b" : "r"; if (!t.ab) mutate(id, d => { d.lv = d.lv || {}; d.lv[k] = { ...(d.lv[k] || {}), on: true, l: t.lv }; }); }
-    if ((t.ty === "qaidah" || t.ty === "bridge") && ($("#tcm").value || "").trim()) t.c = $("#tcm").value.trim().slice(0, 140);
     if (t.ab) t.g = 0;
     addTest(id, t); SND.good(); toast("Result saved."); setTimeout(renderTracker, 60);
   };

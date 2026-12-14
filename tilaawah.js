@@ -465,8 +465,12 @@
   function psOf(p) {
     const app = A(), Nn = window.NOOR, mx = app.gmax(app.yearP(p)), ok = (t) => !t.ab && t.g / mx > 0.4;
     const T = (p.tests || []).filter(ok).sort((a, b) => (a.d < b.d ? -1 : a.d > b.d ? 1 : 0));
+    // teacher's comments (the tracker's comment box): each goes to the Qaaidah page / Bridge section of the test just before it,
+    // when that test was a Qaaidah or Bridge one; it is then shown on that page in SchoolTilaawah
+    const tm = (x) => x.at || new Date(x.d).getTime() || 0, all = (p.tests || []).filter((x) => !x.ab).sort((a, b) => tm(a) - tm(b)), cmOf = new Map();
+    for (const c of p.cm || []) { let last = null; for (const x of all) { if (tm(x) <= c.t) last = x; else break; } if (last && (last.ty === 'qaidah' || last.ty === 'bridge')) cmOf.set(last, String(c.x || '').slice(0, 300)); }
     const t = T.slice(-150).map((x) => x.ty === 'memo' || x.ty === 'recit' ? [x.ty === 'memo' ? 'm' : 'r', x.d, x.by || '', x.s, x.a, x.b]
-      : x.ty === 'qaidah' ? ['q', x.d, x.by || '', x.pg || 1, x.bx || 0, x.c || ''] : x.ty === 'bridge' ? ['b', x.d, x.by || '', x.lv || '', x.c || ''] : null).filter(Boolean);   // x.c: the teacher's comment, shown on that page / section
+      : x.ty === 'qaidah' ? ['q', x.d, x.by || '', x.pg || 1, x.bx || 0, cmOf.get(x) || ''] : x.ty === 'bridge' ? ['b', x.d, x.by || '', x.lv || '', cmOf.get(x) || ''] : null).filter(Boolean);
     const since = Date.now() - 56 * DAY, weeks = (list) => Math.max(1, (Date.now() - new Date(list[0].d).getTime()) / (7 * DAY));
     // memorisation: lines a week (new verses only), walked on in the tracker's own order from where they've reached
     const prev = {}, mem = []; for (const x of T) if (x.ty === 'memo' && x.s && x.b) { const nv = Math.max(0, x.b - Math.max(prev[x.s] || 0, (x.a || 1) - 1)); prev[x.s] = Math.max(prev[x.s] || 0, x.b); if (new Date(x.d).getTime() >= since) mem.push({ d: x.d, l: nv * Nn.LINES[x.s - 1] / Nn.SURAH[x.s - 1][2] }); }
