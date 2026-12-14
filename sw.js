@@ -1,5 +1,5 @@
 /* Noor tracker offline cache. Bump V when the app files change. */
-const V = "fruitful-deeds-v25";
+const V = "fruitful-deeds-v26";
 const SHELL = ["./", "index.html", "app.js", "art.js", "data.js", "pdf.js", "qtimport.js", "config.js",
   "logo.png", "logo-white.png", "logo-banner.png", "bas-white.png", "icon.png", "icon-192.png", "icon-512.png",
   "manifest.webmanifest", "vendor/firebase-bundle.js", "vendor/jspdf.umd.min.js", "vendor/xlsx.full.min.js",
