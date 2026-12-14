@@ -71,8 +71,9 @@
     return SCH.v;
   }
 
-  async function readPupils() {
-    const cls = (await findSchool()).classes, out = [];
+  async function readPupils(all) {
+    // the Ex-Students group is left out of the reading approval
+    const cls = (await findSchool()).classes.filter((c) => all || !/^\s*ex[\s-]*(students?|pupils?)\b/i.test(c.name || '')), out = [];
     await Promise.all(cls.map(async (c) => {
       let kids = []; try { kids = await list(`/classes/${c.id}/students`); } catch (e) { return; }
       for (const k of kids) {
@@ -485,7 +486,7 @@
   }
   async function psMap(force) {   // tracker pupil → their SchoolTilaawah record
     const m = jget(PMK); if (!force && m.at && Date.now() - m.at < DAY) return m.v || {};
-    const v = {}; for (const st of await readPupils()) if (st.fd && !v[st.fd]) v[st.fd] = st.src;
+    const v = {}; for (const st of await readPupils(true)) if (st.fd && !v[st.fd]) v[st.fd] = st.src;
     jset(PMK, { at: Date.now(), v }); return v;
   }
   let psBusy = false;
