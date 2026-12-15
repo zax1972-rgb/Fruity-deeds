@@ -1131,6 +1131,7 @@ function trackerBody(p) {
     <h3 style="margin-top:14px">Weekly goal (parents see this)</h3><textarea id="goal" placeholder="e.g. Learn Surah Al-Asr and practise page 12 every day">${esc(p.goal || "")}</textarea></div>
   </div>
   <div class="card" style="margin-top:14px"><h3>Surahs already known <span class="muted">(tap to mark; green = known, yellow = part memorised)</span></h3>
+   <div class="row" id="kJuz" style="gap:6px;flex-wrap:wrap;margin:4px 0 8px"><span class="muted">Whole juz:</span>${[[30, 78, 114], [29, 67, 77], [28, 58, 66], [27, 52, 57]].map(([j, a, b]) => { const all = Array.from({ length: b - a + 1 }, (_, i) => a + i), on = all.every(x => (p.known || []).includes(x)); return `<button class="btn sm" style="${on ? "background:#2e9d5b;color:#fff" : ""}" data-jz="${a}-${b}">${on ? "✓ " : ""}Juz ${j}</button>`; }).join("")}</div>
    <div class="surahs">${N.ORDER.map(s => `<button data-su="${s}" class="${(p.known || []).includes(s) ? "k" : m[s] ? "p" : ""}">${s}. ${esc(N.SURAH[s - 1][0])}${m[s] && !(p.known || []).includes(s) ? ` <small>${m[s]}/${N.SURAH[s - 1][2]}</small>` : ""}</button>`).join("")}</div></div>
   <div class="card" style="margin-top:14px"><div class="row"><h3 class="grow" style="margin:0">Revision plan</h3><label class="sw"><input type="checkbox" id="r14" ${p.rev14 ? "checked" : ""}>14 days</label><button class="btn sm" id="rpdf">⬇ PDF</button></div>
    <p class="muted">${Math.round(rv.total)} lines memorised · about ${Math.round(rv.total / rv.days.length || 0)} lines a day · ${Math.round(rv.total * 7 / (rv.days.length || 7))} lines a week</p>
@@ -1220,6 +1221,8 @@ function wireTracker(p) {
   $("#r14").onchange = e => { mutate(id, d => d.rev14 = e.target.checked); setTimeout(renderTracker, 60); };
   $("#rpdf").onclick = () => window.PDF?.revision([A.P[id]]);
   $("#goal").onchange = e => mutate(id, d => d.goal = e.target.value.slice(0, 500));
+  $("#kJuz").onclick = e => { const b = e.target.closest("[data-jz]"); if (!b) return; const [a, z] = b.dataset.jz.split("-").map(Number), all = Array.from({ length: z - a + 1 }, (_, i) => a + i);
+    mutate(id, d => { d.known = d.known || []; const on = all.every(x => d.known.includes(x)); d.known = on ? d.known.filter(x => !all.includes(x)) : [...new Set([...d.known, ...all])]; }); setTimeout(renderTracker, 60); };
   $(".surahs").onclick = e => { const b = e.target.closest("[data-su]"); if (!b) return; const s = +b.dataset.su; mutate(id, d => { d.known = d.known || []; d.known = d.known.includes(s) ? d.known.filter(x => x !== s) : [...d.known, s]; }); setTimeout(renderTracker, 60); };
   const addC = (field, x) => { if (!x.trim()) return; mutate(id, d => { d[field] = d[field] || []; d[field].push({ i: uid(), t: Date.now(), x: x.trim().slice(0, 600), by: by() }); }); setTimeout(renderTracker, 60); };
   $("#cadd").onclick = () => addC("cm", $("#cmt").value); $("#pcadd").onclick = () => addC("pcm", $("#pcmt").value);
