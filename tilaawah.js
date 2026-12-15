@@ -181,7 +181,7 @@
     };
     await app.dialog(`<h2>📖 Reading in SchoolTilaawah</h2>
       <p class="muted">Time read in the SchoolTilaawah app since it was last approved: the Qur'an, the Audio Qaaidah and the Bridge to Quraan together, with the Qaaidah and Bridge shown underneath. One approval covers all of a pupil's reading. Every hour is worth ${PTS_HR} points (1 point for every 3 minutes). Approve, or don't approve, each pupil's time. SchoolTilaawah keeps the last two weeks, so approve at least once a fortnight.</p>
-      <div class="row" style="gap:8px;margin-bottom:8px"><button class="btn sm p" id="tlAll">Approve everyone shown</button><label class="sw"><input type="checkbox" id="tlShow"> Show pupils with nothing new</label><span class="grow"></span><span class="muted">${esc(S?.email || '')}</span> <button class="btn sm" id="tlOut">Sign out of SchoolTilaawah</button></div>
+      <div class="row" style="gap:8px;margin-bottom:8px"><button class="btn sm p" id="tlAll">Approve everyone shown</button><button class="btn sm" id="tlPs" title="Send every pupil's passes, comments and stamps to SchoolTilaawah now">📤 Send stamps & passes</button><label class="sw"><input type="checkbox" id="tlShow"> Show pupils with nothing new</label><span class="grow"></span><span class="muted">${esc(S?.email || '')}</span> <button class="btn sm" id="tlOut">Sign out of SchoolTilaawah</button></div>
       <div style="max-height:60vh;overflow:auto"><table class="stack"><thead><tr><th>SchoolTilaawah pupil</th><th>Time read</th><th>Points</th><th>Fruitful Deeds pupil</th><th></th></tr></thead><tbody id="tlRows">${rows()}</tbody></table></div>
       <div class="row" style="margin-top:12px"><button class="btn" data-v="x">Close</button></div>`, (d, close) => {
       const redraw = () => { d.querySelector('#tlRows').innerHTML = rows(); };
@@ -195,6 +195,9 @@
         if (ok || no) { e.stopPropagation(); const st = sts[+(ok || no).dataset[ok ? 'ok' : 'no']]; (ok || no).disabled = true;
           if (!st.linked) await link(st, tps, st.tp.id);
           const p = await approve(st, !!ok); app.toast(ok ? `+${p} points for ${st.tp.first}` : `${st.tp.first}'s reading time was not approved`); redraw(); return; }
+        if (e.target.id === 'tlPs') { e.stopPropagation(); e.target.disabled = true; e.target.textContent = 'Sending…';
+          psMap(true).then(() => psPush(null, true)).then((n) => { e.target.disabled = false; e.target.textContent = '📤 Send stamps & passes'; app.toast(psErr ? `Sent for ${n} pupils — some failed: ${psErr}` : `Stamps and passes sent for ${n} pupils.`, 6000); })
+            .catch((er) => { e.target.disabled = false; e.target.textContent = '📤 Send stamps & passes'; app.toast('Could not send: ' + er.message, 6000); }); return; }
         if (e.target.id === 'tlAll') { e.stopPropagation(); const todo = sts.filter((st) => st.tp && Math.floor(pendingOf(st, st.tp) / MIN_PER_PT) > 0);
           if (!todo.length) return app.toast('Nothing to approve.');
           let n = 0; for (const st of todo) { if (!st.linked) await link(st, tps, st.tp.id); n += await approve(st, true); }
@@ -503,8 +506,9 @@
     jset(PMK, { at: Date.now(), v }); return v;
   }
   let psBusy = false;
+  let psErr = '';
   async function psPush(pids, force) {   // send the passes that changed since last time
-    if (!S?.rt || psBusy) return 0; psBusy = true; let n = 0;
+    if (!S?.rt) { psErr = 'not signed in to SchoolTilaawah'; return 0; } if (psBusy) return 0; psBusy = true; let n = 0; psErr = '';
     try {
       const map = await psMap(force), sent = jget(PSK), app = A();
       const ps = pids ? (await Promise.all(pids.map((id) => app.db.collection('pupils').doc(id).get()))).filter((d) => d.exists).map((d) => ({ id: d.id, ...d.data() }))
@@ -515,11 +519,11 @@
         let ok = 0;
         for (const src of srcs) { const [cid, sid] = src.split('/');
           try { await fs('PATCH', `/classes/${cid}/students/${sid}`, { fields: { ps: { stringValue: JSON.stringify({ u: Date.now(), ...o }) } } }, '?updateMask.fieldPaths=ps'); ok++; }
-          catch (e) { console.warn('[tilaawah] passes not sent to', src, e && e.message); } }
+          catch (e) { psErr = (e && e.message) || 'error'; console.warn('[tilaawah] passes not sent to', src, psErr); } }
         if (ok) { sent[p.id] = body; n++; }
       }
       jset(PSK, sent);
-    } catch (e) { } finally { psBusy = false; }
+    } catch (e) { psErr = (e && e.message) || 'error'; console.warn('[tilaawah] passes', e); } finally { psBusy = false; }
     return n;
   }
   // after a test is saved (or deleted), that pupil's passes go to SchoolTilaawah a few seconds later; everyone's once a day
@@ -529,7 +533,8 @@
     const app = A(); if (psHooked || !app?.mutate) return; psHooked = true; const orig = app.mutate;
     app.mutate = function (pid, fn, ...rest) { const r = orig.call(this, pid, fn, ...rest); changed(pid); return r; };
   }
-  setInterval(() => { psHook(); const app = A(); if (S?.rt && app?.me && !app.parent && app.db && (!psFirst || Date.now() - (+localStorage.getItem('fd.psAll2') || 0) > DAY / 4)) { psFirst = true; localStorage.setItem('fd.psAll2', Date.now()); psMap(true).then(() => psPush(null)).catch(() => { }); } }, 20000);
+  setInterval(() => { psHook(); const app = A(); if (!S?.rt && app?.me && !app.parent && app.db && !psFirst && /teacher|owner|admin/.test(app.role || 'teacher')) { psFirst = true; app.toast?.('To send stamps and passes to SchoolTilaawah, press the 📖 Tilaawah button and sign in.', 8000); }
+    if (S?.rt && app?.me && !app.parent && app.db && (!psFirst || Date.now() - (+localStorage.getItem('fd.psAll2') || 0) > DAY / 4)) { psFirst = true; localStorage.setItem('fd.psAll2', Date.now()); psMap(true).then(() => psPush(null)).then(() => { if (psErr) app.toast('Stamps could not be sent to SchoolTilaawah: ' + psErr + ' — press the 📖 button, then "Send stamps & passes".', 8000); }).catch((er) => app.toast('Stamps could not be sent to SchoolTilaawah: ' + er.message, 8000)); } }, 20000);
   let psFirst = false;
   setInterval(button, 1500); addEventListener('load', () => setTimeout(button, 800));
   window.TILAAWAH_READING = { changed, psPush, psOf, open, classLeague, schoolLeague, adminCard, pruneLeague };
