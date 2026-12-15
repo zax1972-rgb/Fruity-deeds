@@ -494,7 +494,9 @@
       for (const k in mm) { const sN = +k, full = Nn.SURAH[sN - 1][2]; if ((mm[k] || 0) < full) continue;
         const done = (p.tests || []).filter((x) => x.ty === 'memo' && !x.ab && x.s === sN && x.b >= full).map((x) => x.d).sort()[0] || '';
         sd.push(done ? [sN, done] : [sN]); } }
-    return { t, mt, rt, sd };
+    // the revision plan (7 or 14 days, as set on the pupil's page): SchoolTilaawah shows the day's part each day as a reminder
+    let rv = null; try { const R = app.revision ? app.revision(p, p.rev14 ? 14 : 7) : null; if (R && R.days && R.days.length && R.total) rv = { d: R.days.map((d) => d.items.map((it) => [it.s, it.a, it.b])) }; } catch (e) { }
+    return { t, mt, rt, sd, rv };
   }
   async function psMap(force) {   // tracker pupil → their SchoolTilaawah record
     const m = jget(PMK); if (!force && m.at && Date.now() - m.at < DAY) return m.v || {};
