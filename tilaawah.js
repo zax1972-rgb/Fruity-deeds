@@ -459,7 +459,7 @@
   // Each pupil's passed tests (memorisation, recitation, Qaaidah, Bridge) are copied onto their SchoolTilaawah record
   // (field "ps"), with where to memorise and read up to next time from their own weekly average. The app highlights
   // the passed parts light green with the date and teacher, and puts a flashing marker at the next target.
-  const PSK = 'fd.psSent', PMK = 'fd.psMap', DAY = 864e5;
+  const PSK = 'fd.psSent2', PMK = 'fd.psMap2', DAY = 864e5;
   const jget = (k) => { try { return JSON.parse(localStorage.getItem(k) || '{}'); } catch (e) { return {}; } };
   const jset = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { } };
   function psOf(p) {
@@ -495,7 +495,11 @@
   }
   async function psMap(force) {   // tracker pupil → their SchoolTilaawah record
     const m = jget(PMK); if (!force && m.at && Date.now() - m.at < DAY) return m.v || {};
-    const v = {}; for (const st of await readPupils(true)) if (st.fd && !v[st.fd]) v[st.fd] = st.src;
+    // a pupil can have more than one record (imported + typed/joined): send to every one that is theirs — by import id, by
+    // the link made in the reading-approval box, or by name (the same matching that box uses)
+    const sts = await readPupils(true), tps = (await A().db.collection('pupils').get()).docs.map((d) => ({ id: d.id, ...d.data() })); matchAll(sts, tps);
+    const v = {}, add = (id, src) => { const l = v[id] || (v[id] = []); if (!l.includes(src)) l.push(src); };
+    for (const st of sts) { if (st.fd) add(st.fd, st.src); if (st.tp) add(st.tp.id, st.src); }
     jset(PMK, { at: Date.now(), v }); return v;
   }
   let psBusy = false;
@@ -506,11 +510,13 @@
       const ps = pids ? (await Promise.all(pids.map((id) => app.db.collection('pupils').doc(id).get()))).filter((d) => d.exists).map((d) => ({ id: d.id, ...d.data() }))
         : (await app.db.collection('pupils').get()).docs.map((d) => ({ id: d.id, ...d.data() }));
       for (const p of ps) {
-        const src = map[p.id]; if (!src) continue;
-        const o = psOf(p), body = JSON.stringify(o); if (!force && sent[p.id] === body) continue;
-        const [cid, sid] = src.split('/');
-        try { await fs('PATCH', `/classes/${cid}/students/${sid}`, { fields: { ps: { stringValue: JSON.stringify({ u: Date.now(), ...o }) } } }, '?updateMask.fieldPaths=ps'); sent[p.id] = body; n++; }
-        catch (e) { if (e.code === 404) { const m2 = jget(PMK); if (m2.v) delete m2.v[p.id]; jset(PMK, m2); } }
+        const srcs = [].concat(map[p.id] || []); if (!srcs.length) continue;
+        const o = psOf(p), body = JSON.stringify(o) + srcs.join(); if (!force && sent[p.id] === body) continue;
+        let ok = 0;
+        for (const src of srcs) { const [cid, sid] = src.split('/');
+          try { await fs('PATCH', `/classes/${cid}/students/${sid}`, { fields: { ps: { stringValue: JSON.stringify({ u: Date.now(), ...o }) } } }, '?updateMask.fieldPaths=ps'); ok++; }
+          catch (e) { console.warn('[tilaawah] passes not sent to', src, e && e.message); } }
+        if (ok) { sent[p.id] = body; n++; }
       }
       jset(PSK, sent);
     } catch (e) { } finally { psBusy = false; }
