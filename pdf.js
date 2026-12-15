@@ -30,10 +30,11 @@ window.PDF = (() => {
     doc.setFont("helvetica", "bold"); doc.setFontSize(15); doc.setTextColor(...PUR); doc.text(A.nm(p) + " — revision plan", 32, y0 + 9);
     doc.setFont("helvetica", "normal"); doc.setFontSize(9.5); doc.setTextColor(...GREY);
     const days = rv.days.length || 7;
-    doc.text(`${Math.round(rv.total)} lines memorised · about ${Math.round(rv.total / days)} lines a day · ${Math.round(rv.total * 7 / days)} lines a week · ${days}-day cycle`, 32, y0 + 15);
+    doc.text(`${Math.round(rv.total)} lines memorised · ${days}-day cycle${rv.daily ? ` · plus Juz ${rv.daily.j} every day` : ` · about ${Math.round(rv.total / days)} lines a day`}`, 32, y0 + 15);
     if (tg) doc.text(`Target this week: ${N.SURAH[tg.s - 1][0]} verse ${tg.v}  ·  pace ${Math.round(tg.perWeek)} lines a week`, 32, y0 + 20);
+    if (rv.daily) { doc.setFont("helvetica", "bold"); doc.setTextColor(150, 100, 0); doc.text(clip(doc, `Every day (Hifdth) — Juz ${rv.daily.j}: ` + rv.daily.items.map(it => N.SURAH[it.s - 1][0] + (it.a === 1 && it.b === N.SURAH[it.s - 1][2] ? "" : ` ${it.a}-${it.b}`)).join(", "), w - 44), 32, y0 + (tg ? 24.5 : 20)); doc.setFont("helvetica", "normal"); doc.setTextColor(...GREY); }
     doc.setTextColor(40, 24, 64);
-    const cols = days > 7 ? 7 : days, rows = Math.ceil(days / cols), cw = (w - 24) / cols, top = y0 + 25, ch = (h - 30) / rows;
+    const cols = days > 7 ? 7 : days, rows = Math.ceil(days / cols), cw = (w - 24) / cols, top = y0 + (rv.daily && tg ? 29 : 25), ch = (h - (rv.daily && tg ? 34 : 30)) / rows;
     rv.days.forEach((d, i) => {
       const x = 12 + (i % cols) * cw, y = top + Math.floor(i / cols) * ch;
       doc.setDrawColor(229, 217, 245); doc.setFillColor(246, 240, 255); doc.roundedRect(x + 1, y, cw - 2, ch - 3, 2, 2, "FD");

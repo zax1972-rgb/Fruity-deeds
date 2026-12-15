@@ -495,7 +495,7 @@
         const done = (p.tests || []).filter((x) => x.ty === 'memo' && !x.ab && x.s === sN && x.b >= full).map((x) => x.d).sort()[0] || '';
         sd.push(done ? [sN, done] : [sN]); } }
     // the revision plan (7 or 14 days, as set on the pupil's page): SchoolTilaawah shows the day's part each day as a reminder
-    let rv = null; try { const R = app.revision ? app.revision(p, app.revDays ? app.revDays(p) : (p.rev14 ? 14 : 7)) : null; if (R && R.days && R.days.length && R.total) rv = { d: R.days.map((d) => d.items.map((it) => [it.s, it.a, it.b])) }; } catch (e) { }
+    let rv = null; try { const R = app.revision ? app.revision(p, app.revDays ? app.revDays(p) : (p.rev14 ? 14 : 7)) : null; if (R && R.days && R.days.length && R.total) { const dl = R.daily ? R.daily.items.map((it) => [it.s, it.a, it.b]) : []; rv = { d: R.days.map((d) => [...dl, ...d.items.map((it) => [it.s, it.a, it.b])]) }; if (R.daily) rv.j = R.daily.j; } } catch (e) { }
     return { t, mt, rt, sd, rv };
   }
   async function psMap(force) {   // tracker pupil → their SchoolTilaawah record

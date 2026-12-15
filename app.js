@@ -105,15 +105,30 @@ function target(p) {
   const finish = addDays(new Date(), Math.round(weeks * 7 * 52 / 39)); // allow for school holidays
   return { from: f, s, v: Math.min(v, N.SURAH[s - 1][2]), perWeek, weeks, finish };
 }
+// where each juz starts (surah, verse) — for Hifdth mode
+const JUZ_START = [[1,1],[2,142],[2,253],[3,93],[4,24],[4,148],[5,82],[6,111],[7,88],[8,41],[9,93],[11,6],[12,53],[15,1],[17,1],[18,75],[21,1],[23,1],[25,21],[27,56],[29,46],[33,31],[36,28],[39,32],[41,47],[46,1],[51,31],[58,1],[67,1],[78,1]];
+const juzOf = (s, a) => { let j = 0; for (let i = 0; i < 30; i++) { const [js, ja] = JUZ_START[i]; if (s > js || (s === js && a >= ja)) j = i; } return j + 1; };
+// the pupil's current juz (where they are memorising now); if nothing of it is memorised yet, the juz they finished last
+function hifzJuz(p) {
+  const m = memMap(p), f = (() => { for (const s of N.ORDER.slice(1)) if ((m[s] || 0) < N.SURAH[s - 1][2]) return { s, v: m[s] || 0 }; return null; })(), inJ = j => { const [s0, a0] = JUZ_START[j - 1], [s1, a1] = j < 30 ? JUZ_START[j] : [115, 1]; const out = [];
+    for (let s = s0; s <= Math.min(s1, 114); s++) { const tot = N.SURAH[s - 1][2], a = s === s0 ? a0 : 1, b = Math.min(m[s] || 0, s === s1 ? a1 - 1 : tot); if (b >= a) out.push({ s, a, b, lines: (b - a + 1) * N.LINES[s - 1] / tot }); }
+    return out; };
+  if (!f) return null;
+  let j = juzOf(f.s, f.v + 1), items = inJ(j);
+  if (!items.length) { const i = N.ORDER.indexOf(f.s); for (let k = i - 1; k >= 0; k--) { const s = N.ORDER[k]; if (m[s]) { j = juzOf(s, m[s]); items = inJ(j); break; } } }
+  return items.length ? { j, items, lines: sum(items.map(x => x.lines)) } : null;
+}
 // how many days the pupil's revision plan is spread over (3 to 14; set on their tracker page)
 const revDays = p => Math.min(14, Math.max(3, +p.revD || (p.rev14 ? 14 : 7)));
 function revision(p, days = 7) {
-  const m = memMap(p), chunks = [];
+  const m = memMap(p), chunks = [], daily = p.hifz ? hifzJuz(p) : null;   // Hifdth mode: the current juz every day, the rest in the cycle
   N.ORDER.forEach(s => {
-    if (!m[s]) return; const tot = N.SURAH[s - 1][2], lpv = N.LINES[s - 1] / tot, lines = lpv * m[s];
-    chunks.push({ s, a: 1, b: m[s], lines });
+    if (!m[s]) return; const tot = N.SURAH[s - 1][2], lpv = N.LINES[s - 1] / tot;
+    const cut = daily ? daily.items.find(x => x.s === s) : null;   // leave out the verses that are revised every day
+    const segs = cut ? [[1, cut.a - 1], [cut.b + 1, m[s]]] : [[1, m[s]]];
+    segs.forEach(([a, b]) => { if (b >= a) chunks.push({ s, a, b, lines: lpv * (b - a + 1) }); });
   });
-  const total = sum(chunks.map(c => c.lines)); if (!total) return { days: [], total: 0 };
+  const total = sum(chunks.map(c => c.lines)); if (!total) return daily ? { days: Array.from({ length: days }, () => ({ items: [], lines: 0 })), total: daily.lines, daily } : { days: [], total: 0 };
   const per = total / days, parts = [];
   chunks.forEach(c => {
     const k = c.lines > Math.max(per * 1.25, 15) ? Math.round(c.lines / per) : 1, lpv = c.lines / (c.b - c.a + 1);
@@ -125,7 +140,7 @@ function revision(p, days = 7) {
     if (out[d].items.length && out[d].lines + pt.lines / 2 > target && d < days - 1) { done += out[d].lines; d++; }
     out[d].items.push(pt); out[d].lines += pt.lines;
   });
-  return { days: out, total };
+  return { days: out, total: total + (daily ? daily.lines : 0), daily };
 }
 const lastTest = (p, ty) => (p.tests || []).filter(t => t.ty === ty && !t.ab).sort((a, b) => a.d < b.d ? 1 : -1)[0];
 function crowns(list) {
@@ -166,7 +181,7 @@ function weekSeries(list, nW = 12) {
 }
 function testAvgs(p) { const o = {}; ["memo", "qaidah", "bridge", "recit"].forEach(ty => { const t = (p.tests || []).filter(x => x.ty === ty && !x.ab); if (t.length) o[ty] = sum(t.map(x => x.g / gmax(yearP(p)))) / t.length * 100; }); return o; }
 const TYN = { memo: "Memorisation", recit: "Qur'an recitation", qaidah: "Qaaidah", bridge: "Bridge to Qur'an" };
-Object.assign(A, { yearOf, gmax, yearP, pts, nm, memMap, versesKnown, qPct, frontier, target, revision, revDays, readThisWeek, weeksUnread, crowns, rankInfo, targetStatus, needsHelp, weekSeries, testAvgs, TYN, lastTest, logNow, readWeeks, holiday });
+Object.assign(A, { yearOf, gmax, yearP, pts, nm, memMap, versesKnown, qPct, frontier, target, revision, revDays, hifzJuz, readThisWeek, weeksUnread, crowns, rankInfo, targetStatus, needsHelp, weekSeries, testAvgs, TYN, lastTest, logNow, readWeeks, holiday });
 
 // ---------- writes ----------
 const queue = {};
@@ -1136,8 +1151,9 @@ function trackerBody(p) {
   <div class="card" style="margin-top:14px"><h3>Surahs already known <span class="muted">(tap to mark; green = known, yellow = part memorised)</span></h3>
    <div class="row" id="kJuz" style="gap:6px;flex-wrap:wrap;margin:4px 0 8px"><span class="muted">Whole juz:</span>${[[30, 78, 114], [29, 67, 77], [28, 58, 66], [27, 52, 57]].map(([j, a, b]) => { const all = Array.from({ length: b - a + 1 }, (_, i) => a + i), on = all.every(x => (p.known || []).includes(x)); return `<button class="btn sm" style="${on ? "background:#2e9d5b;color:#fff" : ""}" data-jz="${a}-${b}">${on ? "✓ " : ""}Juz ${j}</button>`; }).join("")}</div>
    <div class="surahs">${N.ORDER.map(s => `<button data-su="${s}" class="${(p.known || []).includes(s) ? "k" : m[s] ? "p" : ""}">${s}. ${esc(N.SURAH[s - 1][0])}${m[s] && !(p.known || []).includes(s) ? ` <small>${m[s]}/${N.SURAH[s - 1][2]}</small>` : ""}</button>`).join("")}</div></div>
-  <div class="card" style="margin-top:14px"><div class="row"><h3 class="grow" style="margin:0">Revision plan</h3><label class="sw" title="How many days the revision is spread over. SchoolTilaawah follows this too.">Days <select id="r14">${Array.from({ length: 12 }, (_, i) => i + 3).map(n => `<option value="${n}"${n === revDays(p) ? " selected" : ""}>${n} days</option>`).join("")}</select></label><button class="btn sm" id="rpdf">⬇ PDF</button></div>
-   <p class="muted">${Math.round(rv.total)} lines memorised · about ${Math.round(rv.total / rv.days.length || 0)} lines a day · ${Math.round(rv.total * 7 / (rv.days.length || 7))} lines a week</p>
+  <div class="card" style="margin-top:14px"><div class="row"><h3 class="grow" style="margin:0">Revision plan</h3><label class="sw" title="How many days the revision is spread over. SchoolTilaawah follows this too.">Days <select id="r14">${Array.from({ length: 12 }, (_, i) => i + 3).map(n => `<option value="${n}"${n === revDays(p) ? " selected" : ""}>${n} days</option>`).join("")}</select></label><label class="sw" title="For hifdth students: their current juz is revised every day, on top of the cycle"><input type="checkbox" id="rhz" ${p.hifz ? "checked" : ""}> Hifdth mode</label><button class="btn sm" id="rpdf">⬇ PDF</button></div>
+   <p class="muted">${Math.round(rv.total)} lines memorised · about ${Math.round(rv.daily ? rv.daily.lines + (rv.total - rv.daily.lines) / (rv.days.length || 7) : rv.total / rv.days.length || 0)} lines a day</p>
+   ${rv.daily ? `<div style="background:#fff4d6;border:1px solid #f0d27a;border-radius:12px;padding:8px 10px;margin-bottom:8px"><b>📖 Every day — Juz ${rv.daily.j}</b> <span class="muted">${Math.round(rv.daily.lines)} lines</span><div style="font-size:14px">${rv.daily.items.map(it => `${esc(N.SURAH[it.s - 1][0])} ${it.a === 1 && it.b === N.SURAH[it.s - 1][2] ? "" : it.a + "–" + it.b}`).join(" · ")}</div></div>` : p.hifz ? `<p class="muted">Hifdth mode is on: the current juz will appear here once some of it is memorised.</p>` : ""}
    <div class="grid2" style="grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:8px">${rv.days.map((d, i) => `<div style="background:#f6f0ff;border-radius:12px;padding:8px"><b>Day ${i + 1}</b> <span class="muted">${Math.round(d.lines)} lines</span><div style="font-size:14px">${d.items.map(it => `${esc(N.SURAH[it.s - 1][0])} ${it.a === 1 && it.b === N.SURAH[it.s - 1][2] ? "" : it.a + "–" + it.b}`).join("<br>") || "Rest"}</div></div>`).join("") || `<span class="muted">Mark known surahs or add memorisation results to build a plan.</span>`}</div></div>
   <div class="grid2" style="margin-top:14px">
    <div class="card"><h3>Teacher comments</h3><div class="row" style="gap:4px;margin-bottom:6px">${S.comments.map((c, i) => `<button class="btn sm" data-qc="${i}">${esc(c.length > 34 ? c.slice(0, 32) + "…" : c)}</button>`).join("")}</div>
@@ -1221,6 +1237,7 @@ function wireTracker(p) {
   $("#pace").oninput = e => $("#pv").textContent = e.target.value;
   $("#pace").onchange = e => { mutate(id, d => d.pace = +e.target.value); setTimeout(renderTracker, 60); };
   $("#pmode").onchange = e => { mutate(id, d => d.paceMode = e.target.checked ? "day" : "week"); setTimeout(renderTracker, 60); };
+  $("#rhz").onchange = e => { mutate(id, d => d.hifz = e.target.checked); setTimeout(renderTracker, 60); };
   $("#r14").onchange = e => { const n = +e.target.value; mutate(id, d => { d.revD = n; d.rev14 = n >= 14; }); setTimeout(renderTracker, 60); };
   $("#rpdf").onclick = () => window.PDF?.revision([A.P[id]]);
   $("#goal").onchange = e => mutate(id, d => d.goal = e.target.value.slice(0, 500));
