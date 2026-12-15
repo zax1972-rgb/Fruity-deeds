@@ -1,9 +1,9 @@
 /* Noor tracker offline cache. Bump V when the app files change. */
-const V = "fruitful-deeds-v31";
+const V = "fruitful-deeds-v32";
 const SHELL = ["./", "index.html", "app.js", "art.js", "data.js", "pdf.js", "qtimport.js", "config.js",
   "logo.png", "logo-white.png", "logo-banner.png", "bas-white.png", "icon.png", "icon-192.png", "icon-512.png",
   "manifest.webmanifest", "vendor/firebase-bundle.js", "vendor/jspdf.umd.min.js", "vendor/xlsx.full.min.js",
-  "vendor/baloo-2-latin-600-normal.woff2", "vendor/baloo-2-latin-800-normal.woff2", "vendor/amiri-arabic-700-normal.woff2", "vendor/great-vibes-latin-400-normal.woff2", "vendor/mr-dafoe-latin-400-normal.woff2", "android.js", "tilaawah.js", "tilaawah-icon.png"];
+  "vendor/baloo-2-latin-600-normal.woff2", "vendor/baloo-2-latin-800-normal.woff2", "vendor/amiri-arabic-700-normal.woff2", "vendor/great-vibes-latin-400-normal.woff2", "vendor/mr-dafoe-latin-400-normal.woff2", "android.js", "tilaawah.js", "tilaawah-icon.png", "stamp.png"];
 self.addEventListener("install", e => { e.waitUntil(caches.open(V).then(c => c.addAll(SHELL)).then(() => self.skipWaiting())); });
 self.addEventListener("activate", e => { e.waitUntil(caches.keys().then(k => Promise.all(k.filter(x => x !== V).map(x => caches.delete(x)))).then(() => self.clients.claim())); });
 self.addEventListener("fetch", e => {

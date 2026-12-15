@@ -400,7 +400,7 @@ async function boot() {
 }
 async function loadDefaultLogos() {
   const toData = async f => { try { const b = await (await fetch(f)).blob(); return await new Promise(r => { const fr = new FileReader(); fr.onload = () => r(fr.result); fr.readAsDataURL(b); }); } catch (e) { return null; } };
-  A.defLogoW = await toData("logo-banner.png"); A.defLogo = await toData("logo.png");
+  A.defLogoW = await toData("logo-banner.png"); try { A.defStamp = await toData("stamp.png"); } catch (e) { } A.defLogo = await toData("logo.png");
 }
 function subscribeBrand() {
   A.db.doc("pub/brand").onSnapshot(s => { A.brand = s.exists ? s.data() : {}; paintBrand(); }, () => { });
