@@ -235,6 +235,7 @@ function mutate(pid, fn) {
   const pr = chain("pupils/" + pid, async () => {
     const ref = A.db.doc("pupils/" + pid); const snap = await ref.get(); if (!snap.exists) return;
     const before = clone(snap.data()), d = clone(before); fn(d); await ref.set(d); schedulePV(pid);
+    try { window.TILAAWAH_READING?.changed?.(pid); } catch (e) { }   // send their passes / stamps to SchoolTilaawah
     if (bt && !same(before, d)) { bt.items.push({ pid, b: before, a: clone(d), nm: shortName ? shortName(d) : (d.first || ""), d: undoDesc(before, d) }); undoBtn(); }
   }).catch(dbErr);
   if (bt) bt.ps.push(pr);

@@ -518,11 +518,13 @@
   }
   // after a test is saved (or deleted), that pupil's passes go to SchoolTilaawah a few seconds later; everyone's once a day
   const psT = {}; let psHooked = false;
+  function changed(pid) { if (!S?.rt || !pid) return; clearTimeout(psT[pid]); psT[pid] = setTimeout(() => psPush([pid]).then((n) => { if (!n) setTimeout(() => psPush([pid], true), 8000); }), 3000); }
   function psHook() {
     const app = A(); if (psHooked || !app?.mutate) return; psHooked = true; const orig = app.mutate;
-    app.mutate = function (pid, fn, ...rest) { const r = orig.call(this, pid, fn, ...rest); if (S?.rt && pid) { clearTimeout(psT[pid]); psT[pid] = setTimeout(() => psPush([pid]), 4000); } return r; };
+    app.mutate = function (pid, fn, ...rest) { const r = orig.call(this, pid, fn, ...rest); changed(pid); return r; };
   }
-  setInterval(() => { psHook(); const app = A(); if (S?.rt && app?.me && !app.parent && app.db && Date.now() - (+localStorage.getItem('fd.psAll2') || 0) > DAY / 4) { localStorage.setItem('fd.psAll2', Date.now()); psPush(null).catch(() => { }); } }, 20000);
+  setInterval(() => { psHook(); const app = A(); if (S?.rt && app?.me && !app.parent && app.db && (!psFirst || Date.now() - (+localStorage.getItem('fd.psAll2') || 0) > DAY / 4)) { psFirst = true; localStorage.setItem('fd.psAll2', Date.now()); psMap(true).then(() => psPush(null)).catch(() => { }); } }, 20000);
+  let psFirst = false;
   setInterval(button, 1500); addEventListener('load', () => setTimeout(button, 800));
-  window.TILAAWAH_READING = { psPush, psOf, open, classLeague, schoolLeague, adminCard, pruneLeague };
+  window.TILAAWAH_READING = { changed, psPush, psOf, open, classLeague, schoolLeague, adminCard, pruneLeague };
 })();
