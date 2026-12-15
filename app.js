@@ -105,6 +105,8 @@ function target(p) {
   const finish = addDays(new Date(), Math.round(weeks * 7 * 52 / 39)); // allow for school holidays
   return { from: f, s, v: Math.min(v, N.SURAH[s - 1][2]), perWeek, weeks, finish };
 }
+// how many days the pupil's revision plan is spread over (3 to 14; set on their tracker page)
+const revDays = p => Math.min(14, Math.max(3, +p.revD || (p.rev14 ? 14 : 7)));
 function revision(p, days = 7) {
   const m = memMap(p), chunks = [];
   N.ORDER.forEach(s => {
@@ -164,7 +166,7 @@ function weekSeries(list, nW = 12) {
 }
 function testAvgs(p) { const o = {}; ["memo", "qaidah", "bridge", "recit"].forEach(ty => { const t = (p.tests || []).filter(x => x.ty === ty && !x.ab); if (t.length) o[ty] = sum(t.map(x => x.g / gmax(yearP(p)))) / t.length * 100; }); return o; }
 const TYN = { memo: "Memorisation", recit: "Qur'an recitation", qaidah: "Qaaidah", bridge: "Bridge to Qur'an" };
-Object.assign(A, { yearOf, gmax, yearP, pts, nm, memMap, versesKnown, qPct, frontier, target, revision, readThisWeek, weeksUnread, crowns, rankInfo, targetStatus, needsHelp, weekSeries, testAvgs, TYN, lastTest, logNow, readWeeks, holiday });
+Object.assign(A, { yearOf, gmax, yearP, pts, nm, memMap, versesKnown, qPct, frontier, target, revision, revDays, readThisWeek, weeksUnread, crowns, rankInfo, targetStatus, needsHelp, weekSeries, testAvgs, TYN, lastTest, logNow, readWeeks, holiday });
 
 // ---------- writes ----------
 const queue = {};
@@ -282,7 +284,7 @@ function schedulePV(pid) { clearTimeout(pvT[pid]); pvT[pid] = setTimeout(() => w
 async function writePV(pid, listArg) {
   const p = A.P[pid] || listArg?.find(x => x.id === pid); if (!p || !p.pUid) return;
   const list = listArg || Object.values(A.P).filter(x => x.cid === p.cid);
-  const ri = rankInfo(p, list), c = A.classes[p.cid] || {}, ser = weekSeries(list), tg = target(p), rv = revision(p, p.rev14 ? 14 : 7);
+  const ri = rankInfo(p, list), c = A.classes[p.cid] || {}, ser = weekSeries(list), tg = target(p), rv = revision(p, revDays(p));
   const avgT = {}; ["memo", "qaidah", "bridge", "recit"].forEach(ty => { const v = list.map(x => testAvgs(x)[ty]).filter(x => x != null); if (v.length) avgT[ty] = sum(v) / v.length; });
   const recOn = !!p.lv?.r?.on, L = logNow(p);
   const rep = {
@@ -1105,7 +1107,7 @@ function renderTracker() {
   if (p) wireTracker(p);
 }
 function trackerBody(p) {
-  const y = yearP(p), mx = gmax(y), S = SET(), lv = p.lv || {}, tg = target(p), rv = revision(p, p.rev14 ? 14 : 7), m = memMap(p), v = pts(p);
+  const y = yearP(p), mx = gmax(y), S = SET(), lv = p.lv || {}, tg = target(p), rv = revision(p, revDays(p)), m = memMap(p), v = pts(p);
   const focusList = y <= 2 ? S.principles : S.tajweed, q = lv.q || {}, qp = S.qaidah.find(x => x.n == (q.pg || 1)) || S.qaidah[0];
   const L = logNow(p), posN = sum(L.filter(l => l.v > 0).map(l => l.v)), negN = -sum(L.filter(l => l.v < 0).map(l => l.v));
   const tests = (p.tests || []).slice().sort((a, b) => a.d < b.d ? 1 : -1);
@@ -1134,7 +1136,7 @@ function trackerBody(p) {
   <div class="card" style="margin-top:14px"><h3>Surahs already known <span class="muted">(tap to mark; green = known, yellow = part memorised)</span></h3>
    <div class="row" id="kJuz" style="gap:6px;flex-wrap:wrap;margin:4px 0 8px"><span class="muted">Whole juz:</span>${[[30, 78, 114], [29, 67, 77], [28, 58, 66], [27, 52, 57]].map(([j, a, b]) => { const all = Array.from({ length: b - a + 1 }, (_, i) => a + i), on = all.every(x => (p.known || []).includes(x)); return `<button class="btn sm" style="${on ? "background:#2e9d5b;color:#fff" : ""}" data-jz="${a}-${b}">${on ? "✓ " : ""}Juz ${j}</button>`; }).join("")}</div>
    <div class="surahs">${N.ORDER.map(s => `<button data-su="${s}" class="${(p.known || []).includes(s) ? "k" : m[s] ? "p" : ""}">${s}. ${esc(N.SURAH[s - 1][0])}${m[s] && !(p.known || []).includes(s) ? ` <small>${m[s]}/${N.SURAH[s - 1][2]}</small>` : ""}</button>`).join("")}</div></div>
-  <div class="card" style="margin-top:14px"><div class="row"><h3 class="grow" style="margin:0">Revision plan</h3><label class="sw"><input type="checkbox" id="r14" ${p.rev14 ? "checked" : ""}>14 days</label><button class="btn sm" id="rpdf">⬇ PDF</button></div>
+  <div class="card" style="margin-top:14px"><div class="row"><h3 class="grow" style="margin:0">Revision plan</h3><label class="sw" title="How many days the revision is spread over. SchoolTilaawah follows this too.">Days <select id="r14">${Array.from({ length: 12 }, (_, i) => i + 3).map(n => `<option value="${n}"${n === revDays(p) ? " selected" : ""}>${n} days</option>`).join("")}</select></label><button class="btn sm" id="rpdf">⬇ PDF</button></div>
    <p class="muted">${Math.round(rv.total)} lines memorised · about ${Math.round(rv.total / rv.days.length || 0)} lines a day · ${Math.round(rv.total * 7 / (rv.days.length || 7))} lines a week</p>
    <div class="grid2" style="grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:8px">${rv.days.map((d, i) => `<div style="background:#f6f0ff;border-radius:12px;padding:8px"><b>Day ${i + 1}</b> <span class="muted">${Math.round(d.lines)} lines</span><div style="font-size:14px">${d.items.map(it => `${esc(N.SURAH[it.s - 1][0])} ${it.a === 1 && it.b === N.SURAH[it.s - 1][2] ? "" : it.a + "–" + it.b}`).join("<br>") || "Rest"}</div></div>`).join("") || `<span class="muted">Mark known surahs or add memorisation results to build a plan.</span>`}</div></div>
   <div class="grid2" style="margin-top:14px">
@@ -1219,7 +1221,7 @@ function wireTracker(p) {
   $("#pace").oninput = e => $("#pv").textContent = e.target.value;
   $("#pace").onchange = e => { mutate(id, d => d.pace = +e.target.value); setTimeout(renderTracker, 60); };
   $("#pmode").onchange = e => { mutate(id, d => d.paceMode = e.target.checked ? "day" : "week"); setTimeout(renderTracker, 60); };
-  $("#r14").onchange = e => { mutate(id, d => d.rev14 = e.target.checked); setTimeout(renderTracker, 60); };
+  $("#r14").onchange = e => { const n = +e.target.value; mutate(id, d => { d.revD = n; d.rev14 = n >= 14; }); setTimeout(renderTracker, 60); };
   $("#rpdf").onclick = () => window.PDF?.revision([A.P[id]]);
   $("#goal").onchange = e => mutate(id, d => d.goal = e.target.value.slice(0, 500));
   $("#kJuz").onclick = e => { const b = e.target.closest("[data-jz]"); if (!b) return; const [a, z] = b.dataset.jz.split("-").map(Number), all = Array.from({ length: z - a + 1 }, (_, i) => a + i);

@@ -25,7 +25,7 @@ window.PDF = (() => {
   const clip = (doc, s, w) => { s = String(s ?? ""); if (doc.getTextWidth(s) <= w) return s; while (s.length > 1 && doc.getTextWidth(s + "…") > w) s = s.slice(0, -1); return s + "…"; };
 
   async function revBlock(doc, p, y0, h) {
-    const w = doc.internal.pageSize.getWidth(), rv = A.revision(p, p.rev14 ? 14 : 7), tg = A.target(p);
+    const w = doc.internal.pageSize.getWidth(), rv = A.revision(p, A.revDays ? A.revDays(p) : (p.rev14 ? 14 : 7)), tg = A.target(p);
     const fp = await fruitPNG(p.fruit); if (fp) doc.addImage(fp, "PNG", 12, y0 + 2, 16, 16, "f_" + p.fruit);
     doc.setFont("helvetica", "bold"); doc.setFontSize(15); doc.setTextColor(...PUR); doc.text(A.nm(p) + " — revision plan", 32, y0 + 9);
     doc.setFont("helvetica", "normal"); doc.setFontSize(9.5); doc.setTextColor(...GREY);
