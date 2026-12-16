@@ -108,20 +108,87 @@ function target(p) {
 // where each juz starts (surah, verse) — for Hifdth mode
 const JUZ_START = [[1,1],[2,142],[2,253],[3,93],[4,24],[4,148],[5,82],[6,111],[7,88],[8,41],[9,93],[11,6],[12,53],[15,1],[17,1],[18,75],[21,1],[23,1],[25,21],[27,56],[29,46],[33,31],[36,28],[39,32],[41,47],[46,1],[51,31],[58,1],[67,1],[78,1]];
 const juzOf = (s, a) => { let j = 0; for (let i = 0; i < 30; i++) { const [js, ja] = JUZ_START[i]; if (s > js || (s === js && a >= ja)) j = i; } return j + 1; };
-// the pupil's current juz (where they are memorising now); if nothing of it is memorised yet, the juz they finished last
-function hifzJuz(p) {
-  const m = memMap(p), f = (() => { for (const s of N.ORDER.slice(1)) if ((m[s] || 0) < N.SURAH[s - 1][2]) return { s, v: m[s] || 0 }; return null; })(), inJ = j => { const [s0, a0] = JUZ_START[j - 1], [s1, a1] = j < 30 ? JUZ_START[j] : [115, 1]; const out = [];
-    for (let s = s0; s <= Math.min(s1, 114); s++) { const tot = N.SURAH[s - 1][2], a = s === s0 ? a0 : 1, b = Math.min(m[s] || 0, s === s1 ? a1 - 1 : tot); if (b >= a) out.push({ s, a, b, lines: (b - a + 1) * N.LINES[s - 1] / tot }); }
-    return out; };
-  if (!f) return null;
-  let j = juzOf(f.s, f.v + 1), items = inJ(j);
-  if (!items.length) { const i = N.ORDER.indexOf(f.s); for (let k = i - 1; k >= 0; k--) { const s = N.ORDER[k]; if (m[s]) { j = juzOf(s, m[s]); items = inJ(j); break; } } }
-  return items.length ? { j, items, lines: sum(items.map(x => x.lines)) } : null;
+// ---------- Hifdth mode ----------
+// New juz (the one being memorised): recited every day · Last juz (finished just before): a quarter a day ·
+// Old hifdh (every other finished juz): ¼, ½ or a whole juz a day, round and round. Shown by juz, never by surah.
+const juzEnd = j => j < 30 ? JUZ_START[j] : [115, 1];
+function juzSegs(j, m) {   // the surah pieces inside juz j (only the memorised verses if m is given)
+  const [s0, a0] = JUZ_START[j - 1], [s1, a1] = juzEnd(j), out = [];
+  for (let s = s0; s <= Math.min(s1, 114); s++) {
+    const tot = N.SURAH[s - 1][2], a = s === s0 ? a0 : 1; let b = s === s1 ? a1 - 1 : tot; if (m) b = Math.min(b, m[s] || 0);
+    if (b >= a) out.push({ s, a, b, lines: (b - a + 1) * N.LINES[s - 1] / tot });
+  }
+  return out;
+}
+const juzLines = j => sum(juzSegs(j).map(x => x.lines));
+function juzParts(j, k) {   // juz j in k equal parts; a surah is only split when it is longer than a quarter of the juz
+  const segs = juzSegs(j), total = sum(segs.map(x => x.lines)), q = total / 4, units = [];
+  segs.forEach(g => { const n = g.lines > q * 1.1 ? Math.round(g.lines / q) || 1 : 1;
+    for (let i = 0; i < n; i++) { const a = g.a + Math.round((g.b - g.a + 1) * i / n), b = g.a + Math.round((g.b - g.a + 1) * (i + 1) / n) - 1; if (b >= a) units.push({ s: g.s, a, b, lines: (b - a + 1) * g.lines / (g.b - g.a + 1) }); } });
+  const parts = Array.from({ length: k }, () => []); let d = 0, acc = 0;
+  units.forEach(u => { if (parts[d].length && acc + u.lines / 2 > total * (d + 1) / k && d < k - 1) d++; parts[d].push(u); acc += u.lines; });
+  return parts.filter(x => x.length);
+}
+const juzDone = (j, m) => juzSegs(j).every(x => (m[x.s] || 0) >= x.b);
+const QN = ["1st", "2nd", "3rd", "4th"];
+const partName = (k, i) => k === 1 ? "" : k === 2 ? ` · ${QN[i]} half` : ` · ${QN[i]} quarter`;
+const rangeTxt = its => { if (!its.length) return ""; const f = its[0], l = its[its.length - 1], nm = s => N.SURAH[s - 1][0];
+  const one = it => nm(it.s) + (it.a === 1 && it.b === N.SURAH[it.s - 1][2] ? "" : ` ${it.a}–${it.b}`);
+  return its.length === 1 ? one(f) : f.s === l.s ? `${nm(f.s)} ${f.a}–${l.b}` : `${one(f)} to ${one(l)}`; };
+// the starting settings when Hifdth mode is switched on: worked out from what the pupil has memorised
+function hifzGuess(p) {
+  const m = memMap(p), done = []; for (let j = 1; j <= 30; j++) if (juzDone(j, m)) done.push(j);
+  let cur = 0; for (const s of N.ORDER.slice(1)) if ((m[s] || 0) < N.SURAH[s - 1][2]) { cur = juzOf(s, (m[s] || 0) + 1); break; }
+  if (!cur) cur = done.length ? Math.min(...done) - 1 || 1 : 30;
+  const last = done.includes(cur + 1) ? cur + 1 : done.includes(cur - 1) ? cur - 1 : 0;
+  return { hcur: cur, hlast: last, hold: done.filter(j => j !== cur && j !== last), hamt: 0.5 };
+}
+const gcd = (a, b) => b ? gcd(b, a % b) : a;
+const HEP = Date.UTC(2026, 0, 5);   // the same day count SchoolTilaawah uses, so "today" matches the pupil's phone
+const dayNo = () => { const n = new Date(); return Math.floor((Date.UTC(n.getFullYear(), n.getMonth(), n.getDate()) - HEP) / 864e5); };
+function hifzPlan(p) {
+  const m = memMap(p), cur = +p.hcur || 0, last = +p.hlast || 0, amt = [0.25, 0.5, 1].includes(+p.hamt) ? +p.hamt : 0.5, k = Math.round(1 / amt);
+  const old = (p.hold || []).map(Number).filter(j => j >= 1 && j <= 30 && j !== cur && j !== last).sort((a, b) => b - a);
+  let nw = null;
+  if (cur) { const mem = juzSegs(cur, m); nw = mem.length ? { j: cur, items: mem, all: false } : { j: cur, items: juzSegs(cur), all: true }; nw.lines = sum(nw.items.map(x => x.lines)); }
+  const lq = last ? juzParts(last, 4).map((its, i) => ({ j: last, i, k: 4, items: its, lines: sum(its.map(x => x.lines)) })) : [];
+  const op = []; old.forEach(j => juzParts(j, k).forEach((its, i, arr) => op.push({ j, i, k: arr.length, items: its, lines: sum(its.map(x => x.lines)) })));
+  const a = lq.length || 1, b = op.length || 1, L = Math.min(a * b / gcd(a, b), 420), t = dayNo();
+  const days = Array.from({ length: L }, (_, d) => ({ last: lq.length ? lq[d % lq.length] : null, old: op.length ? op[d % op.length] : null }));
+  return { cur, last, old, amt, nw, lq, op, L, today: ((t % L) + L) % L, todayLast: lq.length ? ((t % lq.length) + lq.length) % lq.length : -1, todayOld: op.length ? ((t % op.length) + op.length) % op.length : -1, days };
+}
+const AMT_TXT = { 0.25: "¼ juz", 0.5: "½ juz", 1: "1 juz" };
+function hifzHTML(p, id) {
+  const H = hifzPlan(p), opt = (v, sel, txt) => `<option value="${v}"${v === sel ? " selected" : ""}>${txt}</option>`;
+  const jOpts = sel => Array.from({ length: 30 }, (_, i) => opt(i + 1, sel, "Juz " + (i + 1))).join("");
+  const box = (bg, bd, html) => `<div style="background:${bg};border:1px solid ${bd};border-radius:12px;padding:8px 10px;margin-bottom:8px">${html}</div>`;
+  const card = (title, sub, its, on) => `<div style="background:${on ? "#e6f7ea" : "#f6f0ff"};border:${on ? "2px solid #2fa65a" : "1px solid transparent"};border-radius:12px;padding:8px"><b>${title}</b>${on ? ` <span class="pill" style="background:#2fa65a;color:#fff;font-size:11px;padding:1px 7px;border-radius:999px">today</span>` : ""}<div class="muted" style="font-size:12px">${sub}</div><div style="font-size:13.5px">${esc(rangeTxt(its))}</div></div>`;
+  return `<div class="row" style="gap:10px;flex-wrap:wrap;margin:4px 0 10px">
+      <label class="sw">New juz (every day) <select id="hcur">${opt(0, H.cur, "—")}${jOpts(H.cur)}</select></label>
+      <label class="sw">Last juz (¼ a day) <select id="hlast">${opt(0, H.last, "None")}${jOpts(H.last)}</select></label>
+      <label class="sw">Old hifdh each day <select id="hamt">${[0.25, 0.5, 1].map(v => opt(v, H.amt, AMT_TXT[v])).join("")}</select></label></div>
+    <div style="margin:-2px 0 10px"><span class="muted">Old hifdh — tick the juz they know:</span><div class="hjz">${Array.from({ length: 30 }, (_, i) => 30 - i).map(j => `<button data-hj="${j}" class="${H.old.includes(j) ? "k" : ""}" ${j === H.cur || j === H.last ? "disabled" : ""}>${j}</button>`).join("")}</div></div>
+    ${H.nw ? box("#fff4d6", "#f0d27a", `<b>📖 Every day — New juz: Juz ${H.nw.j}</b> <span class="muted">${H.nw.all ? "the part memorised so far" : Math.round(H.nw.lines) + " lines memorised so far"}</span><div style="font-size:14px">${esc(H.nw.all ? "Juz " + H.nw.j : rangeTxt(H.nw.items))}</div>`) : `<p class="muted">Choose the new juz they are memorising.</p>`}
+    ${H.lq.length ? `<h4 style="margin:6px 0">Last juz — Juz ${H.last}, a quarter a day</h4><div class="grid2" style="grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:8px;margin-bottom:10px">${H.lq.map((q, i) => card(`Juz ${q.j}${partName(4, i)}`, `${Math.round(q.lines)} lines`, q.items, i === H.todayLast)).join("")}</div>` : ""}
+    ${H.op.length ? `<h4 style="margin:6px 0">Old hifdh — ${AMT_TXT[H.amt]} a day · ${H.op.length}-day round</h4><div class="grid2" style="grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:8px">${H.op.map((o, i) => card(`Day ${i + 1}: Juz ${o.j}${partName(o.k, o.i)}`, `${Math.round(o.lines)} lines`, o.items, i === H.todayOld)).join("")}</div>` : `<p class="muted">Tick the juz of old hifdh above.</p>`}`;
+}
+function plainRev(rv) {
+  return `<p class="muted">${Math.round(rv.total)} lines memorised · about ${Math.round(rv.total / rv.days.length || 0)} lines a day</p>
+   <div class="grid2" style="grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:8px">${rv.days.map((d, i) => `<div style="background:#f6f0ff;border-radius:12px;padding:8px"><b>Day ${i + 1}</b> <span class="muted">${Math.round(d.lines)} lines</span><div style="font-size:14px">${d.items.map(it => `${esc(N.SURAH[it.s - 1][0])} ${it.a === 1 && it.b === N.SURAH[it.s - 1][2] ? "" : it.a + "–" + it.b}`).join("<br>") || "Rest"}</div></div>`).join("") || `<span class="muted">Mark known surahs or add memorisation results to build a plan.</span>`}</div>`;
+}
+function wireHifz(id) {
+  const set = f => { mutate(id, f); setTimeout(renderTracker, 60); };
+  const c = $("#hcur"); if (!c) return;
+  c.onchange = e => set(d => { d.hcur = +e.target.value; d.hold = (d.hold || []).filter(j => j !== d.hcur); });
+  $("#hlast").onchange = e => set(d => { d.hlast = +e.target.value; d.hold = (d.hold || []).filter(j => j !== d.hlast); });
+  $("#hamt").onchange = e => set(d => d.hamt = +e.target.value);
+  document.querySelector(".hjz").onclick = e => { const b = e.target.closest("[data-hj]"); if (!b || b.disabled) return; const j = +b.dataset.hj;
+    set(d => { const s = new Set((d.hold || []).map(Number)); s.has(j) ? s.delete(j) : s.add(j); d.hold = [...s]; }); };
 }
 // how many days the pupil's revision plan is spread over (3 to 14; set on their tracker page)
 const revDays = p => Math.min(14, Math.max(3, +p.revD || (p.rev14 ? 14 : 7)));
 function revision(p, days = 7) {
-  const m = memMap(p), chunks = [], daily = p.hifz ? hifzJuz(p) : null;   // Hifdth mode: the current juz every day, the rest in the cycle
+  const m = memMap(p), chunks = [], daily = null;
   N.ORDER.forEach(s => {
     if (!m[s]) return; const tot = N.SURAH[s - 1][2], lpv = N.LINES[s - 1] / tot;
     const cut = daily ? daily.items.find(x => x.s === s) : null;   // leave out the verses that are revised every day
@@ -181,7 +248,7 @@ function weekSeries(list, nW = 12) {
 }
 function testAvgs(p) { const o = {}; ["memo", "qaidah", "bridge", "recit"].forEach(ty => { const t = (p.tests || []).filter(x => x.ty === ty && !x.ab); if (t.length) o[ty] = sum(t.map(x => x.g / gmax(yearP(p)))) / t.length * 100; }); return o; }
 const TYN = { memo: "Memorisation", recit: "Qur'an recitation", qaidah: "Qaaidah", bridge: "Bridge to Qur'an" };
-Object.assign(A, { yearOf, gmax, yearP, pts, nm, memMap, versesKnown, qPct, frontier, target, revision, revDays, hifzJuz, readThisWeek, weeksUnread, crowns, rankInfo, targetStatus, needsHelp, weekSeries, testAvgs, TYN, lastTest, logNow, readWeeks, holiday });
+Object.assign(A, { yearOf, gmax, yearP, pts, nm, memMap, versesKnown, qPct, frontier, target, revision, revDays, hifzPlan, rangeTxt, partName, AMT_TXT: { 0.25: "¼ juz", 0.5: "½ juz", 1: "1 juz" }, readThisWeek, weeksUnread, crowns, rankInfo, targetStatus, needsHelp, weekSeries, testAvgs, TYN, lastTest, logNow, readWeeks, holiday });
 
 // ---------- writes ----------
 const queue = {};
@@ -1151,10 +1218,8 @@ function trackerBody(p) {
   <div class="card" style="margin-top:14px"><h3>Surahs already known <span class="muted">(tap to mark; green = known, yellow = part memorised)</span></h3>
    <div class="row" id="kJuz" style="gap:6px;flex-wrap:wrap;margin:4px 0 8px"><span class="muted">Whole juz:</span>${[[30, 78, 114], [29, 67, 77], [28, 58, 66], [27, 52, 57]].map(([j, a, b]) => { const all = Array.from({ length: b - a + 1 }, (_, i) => a + i), on = all.every(x => (p.known || []).includes(x)); return `<button class="btn sm" style="${on ? "background:#2e9d5b;color:#fff" : ""}" data-jz="${a}-${b}">${on ? "✓ " : ""}Juz ${j}</button>`; }).join("")}</div>
    <div class="surahs">${N.ORDER.map(s => `<button data-su="${s}" class="${(p.known || []).includes(s) ? "k" : m[s] ? "p" : ""}">${s}. ${esc(N.SURAH[s - 1][0])}${m[s] && !(p.known || []).includes(s) ? ` <small>${m[s]}/${N.SURAH[s - 1][2]}</small>` : ""}</button>`).join("")}</div></div>
-  <div class="card" style="margin-top:14px"><div class="row"><h3 class="grow" style="margin:0">Revision plan</h3><label class="sw" title="How many days the revision is spread over. SchoolTilaawah follows this too.">Days <select id="r14">${Array.from({ length: 12 }, (_, i) => i + 3).map(n => `<option value="${n}"${n === revDays(p) ? " selected" : ""}>${n} days</option>`).join("")}</select></label><label class="sw" title="For hifdth students: their current juz is revised every day, on top of the cycle"><input type="checkbox" id="rhz" ${p.hifz ? "checked" : ""}> Hifdth mode</label><button class="btn sm" id="rpdf">⬇ PDF</button></div>
-   <p class="muted">${Math.round(rv.total)} lines memorised · about ${Math.round(rv.daily ? rv.daily.lines + (rv.total - rv.daily.lines) / (rv.days.length || 7) : rv.total / rv.days.length || 0)} lines a day</p>
-   ${rv.daily ? `<div style="background:#fff4d6;border:1px solid #f0d27a;border-radius:12px;padding:8px 10px;margin-bottom:8px"><b>📖 Every day — Juz ${rv.daily.j}</b> <span class="muted">${Math.round(rv.daily.lines)} lines</span><div style="font-size:14px">${rv.daily.items.map(it => `${esc(N.SURAH[it.s - 1][0])} ${it.a === 1 && it.b === N.SURAH[it.s - 1][2] ? "" : it.a + "–" + it.b}`).join(" · ")}</div></div>` : p.hifz ? `<p class="muted">Hifdth mode is on: the current juz will appear here once some of it is memorised.</p>` : ""}
-   <div class="grid2" style="grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:8px">${rv.days.map((d, i) => `<div style="background:#f6f0ff;border-radius:12px;padding:8px"><b>Day ${i + 1}</b> <span class="muted">${Math.round(d.lines)} lines</span><div style="font-size:14px">${d.items.map(it => `${esc(N.SURAH[it.s - 1][0])} ${it.a === 1 && it.b === N.SURAH[it.s - 1][2] ? "" : it.a + "–" + it.b}`).join("<br>") || "Rest"}</div></div>`).join("") || `<span class="muted">Mark known surahs or add memorisation results to build a plan.</span>`}</div></div>
+  <div class="card" style="margin-top:14px"><div class="row"><h3 class="grow" style="margin:0">Revision plan</h3>${p.hifz ? "" : `<label class="sw" title="How many days the revision is spread over. SchoolTilaawah follows this too.">Days <select id="r14">${Array.from({ length: 12 }, (_, i) => i + 3).map(n => `<option value="${n}"${n === revDays(p) ? " selected" : ""}>${n} days</option>`).join("")}</select></label>`}<label class="sw" title="For hifdth students: new juz every day, last juz a quarter a day, old hifdh ¼, ½ or a whole juz a day"><input type="checkbox" id="rhz" ${p.hifz ? "checked" : ""}> Hifdth mode</label><button class="btn sm" id="rpdf">⬇ PDF</button></div>
+   ${p.hifz ? hifzHTML(p) : plainRev(rv)}</div>
   <div class="grid2" style="margin-top:14px">
    <div class="card"><h3>Teacher comments</h3><div class="row" style="gap:4px;margin-bottom:6px">${S.comments.map((c, i) => `<button class="btn sm" data-qc="${i}">${esc(c.length > 34 ? c.slice(0, 32) + "…" : c)}</button>`).join("")}</div>
     <div class="row"><input type="text" id="cmt" class="grow" placeholder="Write a comment"><button class="btn p" id="cadd">Add</button></div>
@@ -1237,8 +1302,9 @@ function wireTracker(p) {
   $("#pace").oninput = e => $("#pv").textContent = e.target.value;
   $("#pace").onchange = e => { mutate(id, d => d.pace = +e.target.value); setTimeout(renderTracker, 60); };
   $("#pmode").onchange = e => { mutate(id, d => d.paceMode = e.target.checked ? "day" : "week"); setTimeout(renderTracker, 60); };
-  $("#rhz").onchange = e => { mutate(id, d => d.hifz = e.target.checked); setTimeout(renderTracker, 60); };
-  $("#r14").onchange = e => { const n = +e.target.value; mutate(id, d => { d.revD = n; d.rev14 = n >= 14; }); setTimeout(renderTracker, 60); };
+  $("#rhz").onchange = e => { const on = e.target.checked; mutate(id, d => { d.hifz = on; if (on && !d.hcur) Object.assign(d, hifzGuess(d)); }); setTimeout(renderTracker, 60); };
+  wireHifz(id);
+  if ($("#r14")) $("#r14").onchange = e => { const n = +e.target.value; mutate(id, d => { d.revD = n; d.rev14 = n >= 14; }); setTimeout(renderTracker, 60); };
   $("#rpdf").onclick = () => window.PDF?.revision([A.P[id]]);
   $("#goal").onchange = e => mutate(id, d => d.goal = e.target.value.slice(0, 500));
   $("#kJuz").onclick = e => { const b = e.target.closest("[data-jz]"); if (!b) return; const [a, z] = b.dataset.jz.split("-").map(Number), all = Array.from({ length: z - a + 1 }, (_, i) => a + i);

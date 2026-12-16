@@ -495,7 +495,11 @@
         const done = (p.tests || []).filter((x) => x.ty === 'memo' && !x.ab && x.s === sN && x.b >= full).map((x) => x.d).sort()[0] || '';
         sd.push(done ? [sN, done] : [sN]); } }
     // the revision plan (7 or 14 days, as set on the pupil's page): SchoolTilaawah shows the day's part each day as a reminder
-    let rv = null; try { const R = app.revision ? app.revision(p, app.revDays ? app.revDays(p) : (p.rev14 ? 14 : 7)) : null; if (R && R.days && R.days.length && R.total) { const dl = R.daily ? R.daily.items.map((it) => [it.s, it.a, it.b]) : []; rv = { d: R.days.map((d) => [...dl, ...d.items.map((it) => [it.s, it.a, it.b])]) }; if (R.daily) rv.j = R.daily.j; } } catch (e) { }
+    let rv = null; try { if (p.hifz && app.hifzPlan) {   // Hifdth mode: each day = new juz + a quarter of the last juz + the old hifdh part, labelled by juz
+        const H = app.hifzPlan(p), tag = (its, lab) => its.map((it) => [it.s, it.a, it.b, lab]);
+        const nw = H.nw ? tag(H.nw.items, `New juz · Juz ${H.nw.j}`) : [];
+        if (H.nw || H.lq.length || H.op.length) rv = { h: 1, d: H.days.map((d) => [...nw, ...(d.last ? tag(d.last.items, `Last juz · Juz ${d.last.j}${app.partName(4, d.last.i)}`) : []), ...(d.old ? tag(d.old.items, `Old hifdh · Juz ${d.old.j}${app.partName(d.old.k, d.old.i)}`) : [])]) };
+      } else { const R = app.revision ? app.revision(p, app.revDays ? app.revDays(p) : (p.rev14 ? 14 : 7)) : null; if (R && R.days && R.days.length && R.total) rv = { d: R.days.map((d) => d.items.map((it) => [it.s, it.a, it.b])) }; } } catch (e) { }
     return { t, mt, rt, sd, rv, qd: !!(p.lv && p.lv.q && p.lv.q.on) };   // qd: the Qaaidah is switched on (unlocks the Qaaidah games)
   }
   async function psMap(force) {   // tracker pupil → their SchoolTilaawah record

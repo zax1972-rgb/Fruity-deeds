@@ -24,17 +24,38 @@ window.PDF = (() => {
   const out = (doc, name) => A.save(name, doc.output("blob"));
   const clip = (doc, s, w) => { s = String(s ?? ""); if (doc.getTextWidth(s) <= w) return s; while (s.length > 1 && doc.getTextWidth(s + "…") > w) s = s.slice(0, -1); return s + "…"; };
 
+  // Hifdth mode: new juz every day, last juz a quarter a day, old hifdh by juz
+  async function hifzBlock(doc, p, y0, h) {
+    const w = doc.internal.pageSize.getWidth(), H = A.hifzPlan(p);
+    const fp = await fruitPNG(p.fruit); if (fp) doc.addImage(fp, "PNG", 12, y0 + 2, 16, 16, "f_" + p.fruit);
+    doc.setFont("helvetica", "bold"); doc.setFontSize(15); doc.setTextColor(...PUR); doc.text(A.nm(p) + " — hifdth revision plan", 32, y0 + 9);
+    doc.setFont("helvetica", "normal"); doc.setFontSize(9.5); doc.setTextColor(...GREY);
+    doc.text(`New juz every day · last juz a quarter a day · old hifdh ${A.AMT_TXT[H.amt]} a day${H.op.length ? ` (${H.op.length}-day round)` : ""}`, 32, y0 + 15);
+    let y = y0 + 22; doc.setTextColor(40, 24, 64);
+    if (H.nw) { doc.setFillColor(255, 244, 214); doc.roundedRect(12, y, w - 24, 9, 2, 2, "F"); doc.setFont("helvetica", "bold"); doc.setFontSize(10); doc.text(clip(doc, `Every day — New juz: Juz ${H.nw.j}` + (H.nw.all ? " (the part memorised so far)" : ` (${A.rangeTxt(H.nw.items)})`), w - 30), 15, y + 6); y += 12; }
+    const boxes = (list, cols, title) => {
+      if (!list.length) return; doc.setFont("helvetica", "bold"); doc.setFontSize(10.5); doc.setTextColor(...PUR); doc.text(title, 12, y + 4); y += 7; doc.setTextColor(40, 24, 64);
+      const cw = (w - 24) / cols, bh = 15;
+      list.forEach((o, i) => { const x = 12 + (i % cols) * cw, yy = y + Math.floor(i / cols) * (bh + 2); if (yy + bh > y0 + h) return;
+        doc.setDrawColor(229, 217, 245); doc.setFillColor(246, 240, 255); doc.roundedRect(x + 1, yy, cw - 2, bh, 2, 2, "FD");
+        doc.setFont("helvetica", "bold"); doc.setFontSize(8.5); doc.text(clip(doc, o.t, cw - 10), x + 3, yy + 5); doc.setFont("helvetica", "normal"); doc.setFontSize(7.5); doc.setTextColor(...GREY);
+        doc.text(clip(doc, A.rangeTxt(o.items), cw - 6), x + 3, yy + 10); doc.setTextColor(40, 24, 64); doc.setDrawColor(180, 160, 210); doc.rect(x + cw - 7, yy + 2, 3.5, 3.5); });
+      y += Math.ceil(list.length / cols) * (bh + 2) + 2;
+    };
+    boxes(H.lq.map((q, i) => ({ t: `Juz ${q.j}` + A.partName(4, i), items: q.items })), 4, `Last juz — Juz ${H.last}, a quarter a day`);
+    boxes(H.op.map((o, i) => ({ t: `Day ${i + 1}: Juz ${o.j}` + A.partName(o.k, o.i), items: o.items })), 4, `Old hifdh — ${A.AMT_TXT[H.amt]} a day`);
+  }
   async function revBlock(doc, p, y0, h) {
+    if (p.hifz && A.hifzPlan) return hifzBlock(doc, p, y0, h);
     const w = doc.internal.pageSize.getWidth(), rv = A.revision(p, A.revDays ? A.revDays(p) : (p.rev14 ? 14 : 7)), tg = A.target(p);
     const fp = await fruitPNG(p.fruit); if (fp) doc.addImage(fp, "PNG", 12, y0 + 2, 16, 16, "f_" + p.fruit);
     doc.setFont("helvetica", "bold"); doc.setFontSize(15); doc.setTextColor(...PUR); doc.text(A.nm(p) + " — revision plan", 32, y0 + 9);
     doc.setFont("helvetica", "normal"); doc.setFontSize(9.5); doc.setTextColor(...GREY);
     const days = rv.days.length || 7;
-    doc.text(`${Math.round(rv.total)} lines memorised · ${days}-day cycle${rv.daily ? ` · plus Juz ${rv.daily.j} every day` : ` · about ${Math.round(rv.total / days)} lines a day`}`, 32, y0 + 15);
+    doc.text(`${Math.round(rv.total)} lines memorised · ${days}-day cycle · about ${Math.round(rv.total / days)} lines a day`, 32, y0 + 15);
     if (tg) doc.text(`Target this week: ${N.SURAH[tg.s - 1][0]} verse ${tg.v}  ·  pace ${Math.round(tg.perWeek)} lines a week`, 32, y0 + 20);
-    if (rv.daily) { doc.setFont("helvetica", "bold"); doc.setTextColor(150, 100, 0); doc.text(clip(doc, `Every day (Hifdth) — Juz ${rv.daily.j}: ` + rv.daily.items.map(it => N.SURAH[it.s - 1][0] + (it.a === 1 && it.b === N.SURAH[it.s - 1][2] ? "" : ` ${it.a}-${it.b}`)).join(", "), w - 44), 32, y0 + (tg ? 24.5 : 20)); doc.setFont("helvetica", "normal"); doc.setTextColor(...GREY); }
     doc.setTextColor(40, 24, 64);
-    const cols = days > 7 ? 7 : days, rows = Math.ceil(days / cols), cw = (w - 24) / cols, top = y0 + (rv.daily && tg ? 29 : 25), ch = (h - (rv.daily && tg ? 34 : 30)) / rows;
+    const cols = days > 7 ? 7 : days, rows = Math.ceil(days / cols), cw = (w - 24) / cols, top = y0 + 25, ch = (h - 30) / rows;
     rv.days.forEach((d, i) => {
       const x = 12 + (i % cols) * cw, y = top + Math.floor(i / cols) * ch;
       doc.setDrawColor(229, 217, 245); doc.setFillColor(246, 240, 255); doc.roundedRect(x + 1, y, cw - 2, ch - 3, 2, 2, "FD");
