@@ -198,6 +198,12 @@ window.PDF = (() => {
         const row = (lab, o) => { if (!o) return; doc.setFont("helvetica", "bold"); doc.text(lab, 12, y + 3); doc.setFont("helvetica", "normal");
           doc.text(`Qur'an ${hm(o.q)}  ·  Audio Qaaidah ${hm(o.qd)}  ·  Bridge ${hm(o.br)}  ·  Arabic ${hm(o.ar)}  ·  Islamic Studies ${hm(o.is)}`, 40, y + 3); y += 5; };
         row("This month", T.mo); row("Altogether", T.all); y += 3; }
+      // ---- online Arabic and Islamic Studies (SchoolTilaawah quizzes and games)
+      if (p.slq && y < H - 40) { const S = p.slq;
+        y = sec(y, "Online Arabic & Islamic Studies"); doc.setFontSize(8.3); doc.setTextColor(...INK);
+        const row = (lab, o) => { o = o || {}; doc.setFont("helvetica", "bold"); doc.text(lab, 12, y + 3); doc.setFont("helvetica", "normal");
+          doc.text(o.p || o.n || o.t ? `${o.p || 0} points  ·  ${o.n || 0} topic${o.n === 1 ? "" : "s"} passed  ·  ${o.t ? `average Topic Challenge score ${o.b || 0}% (${o.t} topic${o.t === 1 ? "" : "s"} tried)` : "no Topic Challenge tried yet"}` : "Not started yet", 46, y + 3); y += 5; };
+        row("Arabic", S.ar); row("Islamic Studies", S.is); y += 3; }
       // ---- comments
       if (y < H - 30) { y = sec(y, "Teacher comments"); doc.setFont("helvetica", "normal"); doc.setFontSize(8.5); doc.setTextColor(...INK);
         const cm = (p.cm || []).slice().reverse(); if (!cm.length) { doc.setTextColor(...GREY); doc.text("No comments yet.", 14, y); }

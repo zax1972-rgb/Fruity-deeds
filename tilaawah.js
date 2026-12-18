@@ -553,10 +553,11 @@
     for (const st of sts) {
       const tp = st.tp; if (!tp || (!st.lq && !st.tm)) continue;
       const had = (tp.lqA || {})[st.src] || 0, now = (st.lq && st.lq.p) || 0, add = Math.max(0, now - had);
-      const tmNew = st.tm ? JSON.stringify(st.tm) : null; if (!add && (!tmNew || JSON.stringify(tp.stt || null) === tmNew)) continue;
+      const tmNew = st.tm ? JSON.stringify(st.tm) : null, lqNew = st.lq && st.lq.s ? JSON.stringify(st.lq.s) : null;
+      if (!add && (!tmNew || JSON.stringify(tp.stt || null) === tmNew) && (!lqNew || JSON.stringify(tp.slq || null) === lqNew)) continue;
       await app.mutate(tp.id, (d) => { d.lqA = d.lqA || {}; const h = d.lqA[st.src] || 0, a = Math.max(0, now - h);
         if (a > 0) { d.lqA[st.src] = now; d.log = d.log || []; d.log.push({ i: nid(), t: Date.now(), v: a, r: `Arabic & Islamic Studies quizzes in SchoolTilaawah (${a} right answer${a === 1 ? '' : 's'})`, e: '📚', k: 'ind', by: 'SchoolTilaawah' }); }
-        if (st.tm) d.stt = st.tm; });
+        if (st.tm) d.stt = st.tm; if (st.lq && st.lq.s) d.slq = st.lq.s; });
     }
   }
   // ---------- releasing Arabic / Islamic Studies topics to a class ----------
