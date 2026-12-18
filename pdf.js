@@ -192,6 +192,12 @@ window.PDF = (() => {
         return yy; };
       const y1 = table(12, "Praised for", gp, GREEN, [186, 226, 196]), y2 = table(12 + colW + 6, "Penalised for", gn, RED, [240, 196, 199]);
       y = Math.max(y1, y2) + 6;
+      // ---- time in SchoolTilaawah (this month and in all): the Qur'an, Audio Qaaidah, Bridge, Arabic, Islamic Studies
+      if (p.stt && y < H - 40) { const T = p.stt, hm = (m) => m >= 60 ? `${Math.floor(m / 60)}h ${m % 60}m` : `${m || 0}m`;
+        y = sec(y, "Time in SchoolTilaawah"); doc.setFont("helvetica", "normal"); doc.setFontSize(8.3); doc.setTextColor(...INK);
+        const row = (lab, o) => { if (!o) return; doc.setFont("helvetica", "bold"); doc.text(lab, 12, y + 3); doc.setFont("helvetica", "normal");
+          doc.text(`Qur'an ${hm(o.q)}  ·  Audio Qaaidah ${hm(o.qd)}  ·  Bridge ${hm(o.br)}  ·  Arabic ${hm(o.ar)}  ·  Islamic Studies ${hm(o.is)}`, 40, y + 3); y += 5; };
+        row("This month", T.mo); row("Altogether", T.all); y += 3; }
       // ---- comments
       if (y < H - 30) { y = sec(y, "Teacher comments"); doc.setFont("helvetica", "normal"); doc.setFontSize(8.5); doc.setTextColor(...INK);
         const cm = (p.cm || []).slice().reverse(); if (!cm.length) { doc.setTextColor(...GREY); doc.text("No comments yet.", 14, y); }

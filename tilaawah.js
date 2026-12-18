@@ -81,7 +81,8 @@
         if (k.teacher) continue;
         // how much of each week was the Audio Qaaidah (wqd) or the Bridge to Quraan (wbr): it is already inside the week's total
         const wq = {}, wb = {}; if (k.w) { wq[k.w] = k.wqd || 0; wb[k.w] = k.wbr || 0; } if (k.pw && !(k.pw in wq)) { wq[k.pw] = k.pwqd || 0; wb[k.pw] = k.pwbr || 0; }
-        out.push({ src: c.id + '/' + k.id, name: k.name || '', cls: c.name || '', wk, wq, wb, up: k.up || 0, fd: k.fd || (String(k.id).startsWith('F') ? String(k.id).slice(1) : '') });
+        let lq = null, tm = null; try { lq = k.lq ? JSON.parse(k.lq) : null; } catch (e) { } try { tm = k.tm ? JSON.parse(k.tm) : null; } catch (e) { }
+        out.push({ lq, tm, src: c.id + '/' + k.id, name: k.name || '', cls: c.name || '', wk, wq, wb, up: k.up || 0, fd: k.fd || (String(k.id).startsWith('F') ? String(k.id).slice(1) : '') });
       }
     }));
     return out.sort((a, b) => a.cls.localeCompare(b.cls) || a.name.localeCompare(b.name));
@@ -181,7 +182,7 @@
     };
     await app.dialog(`<h2>📖 Reading in SchoolTilaawah</h2>
       <p class="muted">Time read in the SchoolTilaawah app since it was last approved: the Qur'an, the Audio Qaaidah and the Bridge to Quraan together, with the Qaaidah and Bridge shown underneath. One approval covers all of a pupil's reading. Every hour is worth ${PTS_HR} points (1 point for every 3 minutes). Approve, or don't approve, each pupil's time. SchoolTilaawah keeps the last two weeks, so approve at least once a fortnight.</p>
-      <div class="row" style="gap:8px;margin-bottom:8px"><button class="btn sm p" id="tlAll">Approve everyone shown</button><button class="btn sm" id="tlPs" title="Send every pupil's passes, comments and stamps to SchoolTilaawah now">📤 Send stamps & passes</button><label class="sw"><input type="checkbox" id="tlShow"> Show pupils with nothing new</label><span class="grow"></span><span class="muted">${esc(S?.email || '')}</span> <button class="btn sm" id="tlOut">Sign out of SchoolTilaawah</button></div>
+      <div class="row" style="gap:8px;margin-bottom:8px"><button class="btn sm p" id="tlAll">Approve everyone shown</button><button class="btn sm" id="tlTp" title="Release Arabic and Islamic Studies topics to a class">📚 Topics</button><button class="btn sm" id="tlPs" title="Send every pupil's passes, comments and stamps to SchoolTilaawah now">📤 Send stamps & passes</button><label class="sw"><input type="checkbox" id="tlShow"> Show pupils with nothing new</label><span class="grow"></span><span class="muted">${esc(S?.email || '')}</span> <button class="btn sm" id="tlOut">Sign out of SchoolTilaawah</button></div>
       <div style="max-height:60vh;overflow:auto"><table class="stack"><thead><tr><th>SchoolTilaawah pupil</th><th>Time read</th><th>Points</th><th>Fruitful Deeds pupil</th><th></th></tr></thead><tbody id="tlRows">${rows()}</tbody></table></div>
       <div class="row" style="margin-top:12px"><button class="btn" data-v="x">Close</button></div>`, (d, close) => {
       const redraw = () => { d.querySelector('#tlRows').innerHTML = rows(); };
@@ -195,6 +196,7 @@
         if (ok || no) { e.stopPropagation(); const st = sts[+(ok || no).dataset[ok ? 'ok' : 'no']]; (ok || no).disabled = true;
           if (!st.linked) await link(st, tps, st.tp.id);
           const p = await approve(st, !!ok); app.toast(ok ? `+${p} points for ${st.tp.first}` : `${st.tp.first}'s reading time was not approved`); redraw(); return; }
+        if (e.target.id === 'tlTp') { e.stopPropagation(); topicsBox(); return; }
         if (e.target.id === 'tlPs') { e.stopPropagation(); e.target.disabled = true; e.target.textContent = 'Sending…';
           psMap(true).then(() => psPush(null, true)).then((n) => { e.target.disabled = false; e.target.textContent = '📤 Send stamps & passes'; app.toast(psErr ? `Sent for ${n} pupils — some failed: ${psErr}` : `Stamps and passes sent for ${n} pupils.`, 6000); })
             .catch((er) => { e.target.disabled = false; e.target.textContent = '📤 Send stamps & passes'; app.toast('Could not send: ' + er.message, 6000); }); return; }
@@ -540,8 +542,64 @@
     app.mutate = function (pid, fn, ...rest) { const r = orig.call(this, pid, fn, ...rest); changed(pid); return r; };
   }
   setInterval(() => { psHook(); const app = A(); if (!S?.rt && app?.me && !app.parent && app.db && !psFirst && /teacher|owner|admin/.test(app.role || 'teacher')) { psFirst = true; app.toast?.('To send stamps and passes to SchoolTilaawah, press the 📖 Tilaawah button and sign in.', 8000); }
-    if (S?.rt && app?.me && !app.parent && app.db && (!psFirst || Date.now() - (+localStorage.getItem('fd.psAll2') || 0) > DAY / 4)) { psFirst = true; localStorage.setItem('fd.psAll2', Date.now()); psMap(true).then(() => psPush(null)).then(() => { if (psErr) app.toast('Stamps could not be sent to SchoolTilaawah: ' + psErr + ' — press the 📖 button, then "Send stamps & passes".', 8000); }).catch((er) => app.toast('Stamps could not be sent to SchoolTilaawah: ' + er.message, 8000)); } }, 20000);
+    if (S?.rt && app?.me && !app.parent && app.db && (!psFirst || Date.now() - (+localStorage.getItem('fd.psAll2') || 0) > DAY / 4)) { psFirst = true; localStorage.setItem('fd.psAll2', Date.now()); psMap(true).then(() => psPush(null)).then(() => learnAward().catch(() => { })).then(() => { if (psErr) app.toast('Stamps could not be sent to SchoolTilaawah: ' + psErr + ' — press the 📖 button, then "Send stamps & passes".', 8000); }).catch((er) => app.toast('Stamps could not be sent to SchoolTilaawah: ' + er.message, 8000)); } }, 20000);
   let psFirst = false;
+  // ---------- Arabic and Islamic Studies in SchoolTilaawah ----------
+  // Points pupils earn for right answers there are added here (once each: what has been added is kept on the pupil, per
+  // SchoolTilaawah record), and each pupil's time in every part of the app is kept for the student report.
+  async function learnAward() {
+    const app = A(); if (!app?.db) return;
+    const sts = await readPupils(true), tps = (await app.db.collection('pupils').get()).docs.map((d) => ({ id: d.id, ...d.data() })); matchAll(sts, tps);
+    for (const st of sts) {
+      const tp = st.tp; if (!tp || (!st.lq && !st.tm)) continue;
+      const had = (tp.lqA || {})[st.src] || 0, now = (st.lq && st.lq.p) || 0, add = Math.max(0, now - had);
+      const tmNew = st.tm ? JSON.stringify(st.tm) : null; if (!add && (!tmNew || JSON.stringify(tp.stt || null) === tmNew)) continue;
+      await app.mutate(tp.id, (d) => { d.lqA = d.lqA || {}; const h = d.lqA[st.src] || 0, a = Math.max(0, now - h);
+        if (a > 0) { d.lqA[st.src] = now; d.log = d.log || []; d.log.push({ i: nid(), t: Date.now(), v: a, r: `Arabic & Islamic Studies quizzes in SchoolTilaawah (${a} right answer${a === 1 ? '' : 's'})`, e: '📚', k: 'ind', by: 'SchoolTilaawah' }); }
+        if (st.tm) d.stt = st.tm; });
+    }
+  }
+  // ---------- releasing Arabic / Islamic Studies topics to a class ----------
+  const LEARN = 'https://zax1972-rgb.github.io/tilaawah-web/learn/', TOPICS = {};
+  const yearOf = (n) => { const m = /(?:year|yr|y)\s*(\d)/i.exec(n || ''); return m ? +m[1] : 0; };
+  async function topics(subj) { if (!TOPICS[subj]) TOPICS[subj] = await (await fetch(LEARN + (subj === 'is' ? 'islamic.json' : 'arabic.json') + '?v=' + Date.now())).json(); return TOPICS[subj]; }
+  async function topicsBox() {
+    const app = A(); let sch; try { sch = await findSchool(); } catch (e) { app.toast(e.message, 5000); return; }
+    const cls = sch.classes.filter((c) => yearOf(c.name) && !/^\s*ex[\s-]*(students?|pupils?)\b/i.test(c.name || ''));
+    if (!cls.length) { app.toast('No SchoolTilaawah classes with a year number (e.g. "Year 3") were found.', 6000); return; }
+    let cur = cls[0], subj = 'ar', rel = {};
+    const box = document.createElement('div'); box.className = 'modal-bg'; box.style.cssText = 'position:fixed;inset:0;z-index:10050;background:#0007;display:flex;align-items:center;justify-content:center;padding:12px';
+    document.body.appendChild(box);
+    const close = () => box.remove();
+    async function load() { try { const c = obj(await fs('GET', `/schools/${cur.sid}/classes/${cur.id}`)); rel = c.rel ? JSON.parse(c.rel) : {}; } catch (e) { rel = {}; } }
+    async function draw() {
+      box.innerHTML = `<div class="card" style="max-width:760px;width:100%;max-height:90vh;overflow:auto;background:#fff;border-radius:18px;padding:18px">
+        <div class="row" style="justify-content:space-between;align-items:center"><h3 style="margin:0">📚 Arabic and Islamic Studies topics</h3><button class="btn sm" id="tpX">Close</button></div>
+        <p class="muted">Tick the topics you have taught. Pupils of the class can open them in SchoolTilaawah (after 15 minutes of reading that day), earn points for right answers and pass each topic. Each class only sees its own year.</p>
+        <div class="row" style="gap:8px;flex-wrap:wrap"><select id="tpC">${cls.map((c) => `<option value="${c.id}" ${c === cur ? 'selected' : ''}>${c.name}</option>`).join('')}</select>
+          <button class="btn sm ${subj === 'ar' ? 'p' : ''}" data-s="ar">Arabic</button><button class="btn sm ${subj === 'is' ? 'p' : ''}" data-s="is">Islamic Studies</button></div>
+        <div id="tpL" style="margin-top:10px">Loading…</div></div>`;
+      box.querySelector('#tpX').onclick = close; box.onclick = (e) => { if (e.target === box) close(); };
+      box.querySelector('#tpC').onchange = async (e) => { cur = cls.find((c) => c.id === e.target.value); await load(); draw(); };
+      box.querySelectorAll('[data-s]').forEach((b) => b.onclick = () => { subj = b.dataset.s; draw(); });
+      let all = []; try { all = await topics(subj); } catch (e) { box.querySelector('#tpL').textContent = 'Could not load the topics.'; return; }
+      const y = yearOf(cur.name), mine = all.filter((t) => t.year === y), on = new Set(rel[subj] || []);
+      const L = box.querySelector('#tpL');
+      if (!mine.length) { L.innerHTML = `<p class="muted">No ${subj === 'is' ? 'Islamic Studies' : 'Arabic'} topics for Year ${y} yet.</p>`; return; }
+      L.innerHTML = `<div class="row" style="gap:8px;margin-bottom:6px"><button class="btn sm" id="tpAll">Tick all</button><button class="btn sm" id="tpNone">Untick all</button><span class="muted" id="tpN"></span></div>
+        <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:6px">${mine.map((t) => `<label style="display:flex;gap:8px;align-items:flex-start;padding:6px 8px;border-radius:10px;background:#f6f3fb;cursor:pointer"><input type="checkbox" data-id="${t.id}" ${on.has(t.id) ? 'checked' : ''}><span><b>${t.n}. ${t.title}</b><br><span class="muted" style="font-size:.85em">${t.unit || ''}</span></span></label>`).join('')}</div>`;
+      const cnt = () => { box.querySelector('#tpN').textContent = `${L.querySelectorAll('input:checked').length} of ${mine.length} released`; };
+      let saveT = 0; const save = () => { clearTimeout(saveT); cnt(); saveT = setTimeout(async () => {
+        const ids = [...L.querySelectorAll('input:checked')].map((x) => x.dataset.id), other = (rel[subj] || []).filter((id) => !mine.some((t) => t.id === id));
+        rel[subj] = other.concat(ids);
+        try { await fs('PATCH', `/schools/${cur.sid}/classes/${cur.id}?updateMask.fieldPaths=rel`, { fields: { rel: { stringValue: JSON.stringify(rel) } } }); app.toast(`Saved for ${cur.name}.`, 2000); }
+        catch (e) { app.toast('Could not save: ' + (e.message === 'signin' ? 'sign in to SchoolTilaawah first' : e.message) + '. (Have the new database rules been published?)', 7000); } }, 600); };
+      L.querySelectorAll('input').forEach((x) => x.onchange = save); cnt();
+      box.querySelector('#tpAll').onclick = () => { L.querySelectorAll('input').forEach((x) => { x.checked = true; }); save(); };
+      box.querySelector('#tpNone').onclick = () => { L.querySelectorAll('input').forEach((x) => { x.checked = false; }); save(); };
+    }
+    await load(); draw();
+  }
   setInterval(button, 1500); addEventListener('load', () => setTimeout(button, 800));
-  window.TILAAWAH_READING = { changed, psPush, psOf, open, classLeague, schoolLeague, adminCard, pruneLeague };
+  window.TILAAWAH_READING = { learnAward, topicsBox, changed, psPush, psOf, open, classLeague, schoolLeague, adminCard, pruneLeague };
 })();
