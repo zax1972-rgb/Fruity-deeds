@@ -563,7 +563,7 @@
   // ---------- releasing Arabic / Islamic Studies topics to a class ----------
   const LEARN = 'https://zax1972-rgb.github.io/tilaawah-web/learn/', TOPICS = {};
   const yearOf = (n) => { const m = /(?:year|yr|y)\s*(\d)/i.exec(n || ''); return m ? +m[1] : 0; };
-  async function topics(subj) { if (!TOPICS[subj]) TOPICS[subj] = await (await fetch(LEARN + (subj === 'is' ? 'islamic.json' : 'arabic.json') + '?v=' + Date.now())).json(); return TOPICS[subj]; }
+  async function topics(subj) { if (!TOPICS[subj] || Date.now() - (TOPICS[subj + 'At'] || 0) > 60000) { TOPICS[subj + 'At'] = Date.now(); TOPICS[subj] = null; } if (!TOPICS[subj]) TOPICS[subj] = await (await fetch(LEARN + (subj === 'is' ? 'islamic.json' : 'arabic.json') + '?v=' + Date.now())).json(); return TOPICS[subj]; }
   async function topicsBox() {
     const app = A(); let sch; try { sch = await findSchool(); } catch (e) { app.toast(e.message, 5000); return; }
     const cls = sch.classes.filter((c) => yearOf(c.name) && !/^\s*ex[\s-]*(students?|pupils?)\b/i.test(c.name || ''));
