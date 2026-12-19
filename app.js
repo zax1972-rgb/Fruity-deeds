@@ -1461,7 +1461,8 @@ function renderOverview() {
   $("#crev").onclick = () => window.PDF?.classRevision(all);
   $("#srep").onclick = async () => {
     const r = await dialog(`<h2>Student reports</h2><p>One page for each pupil with the school logo, Qur'an progress, behaviour and comments.</p><label class="f">Pupil<select name="who"><option value="all">Whole class (${all.length} pages)</option>${all.map(p => `<option value="${esc(p.id)}">${esc(nm(p))}</option>`).join("")}</select></label><div class="row" style="margin-top:12px"><button class="btn p" data-v="ok">Make PDF</button><button class="btn" data-v="x">Cancel</button></div>`);
-    if (r.v === "ok") window.PDF?.students(r.form.who === "all" ? all : [A.P[r.form.who]], all);
+    if (r.v === "ok") { let rel = null; try { rel = window.TILAAWAH_READING?.learnRel ? await window.TILAAWAH_READING.learnRel(c.id) : null; } catch (e) { rel = null; }
+      window.PDF?.students(r.form.who === "all" ? all : [A.P[r.form.who]], all, { rel }); }
   };
   $("#upl").onclick = uploadProgress;
   $("#csv").onclick = () => {

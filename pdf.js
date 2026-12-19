@@ -99,7 +99,8 @@ window.PDF = (() => {
     });
     out(doc, `Progress report ${c.name}.pdf`);
   }
-  async function students(sel, all) {
+  async function students(sel, all, info) {
+    const REL = (info && info.rel) || null;
     const doc = ready(); if (!doc) return; const W = doc.internal.pageSize.getWidth(), H = doc.internal.pageSize.getHeight();
     const INK = [40, 24, 64], GREEN = [26, 162, 81], RED = [217, 48, 59], AMB = [224, 138, 0], BLUE = [63, 81, 181], LINE = [214, 204, 232];
     const dateLong = new Date().toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" });
@@ -192,18 +193,23 @@ window.PDF = (() => {
         return yy; };
       const y1 = table(12, "Praised for", gp, GREEN, [186, 226, 196]), y2 = table(12 + colW + 6, "Penalised for", gn, RED, [240, 196, 199]);
       y = Math.max(y1, y2) + 6;
-      // ---- time in SchoolTilaawah (this month and in all): the Qur'an, Audio Qaaidah, Bridge, Arabic, Islamic Studies
-      if (p.stt && y < H - 40) { const T = p.stt, hm = (m) => m >= 60 ? `${Math.floor(m / 60)}h ${m % 60}m` : `${m || 0}m`;
-        y = sec(y, "Time in SchoolTilaawah"); doc.setFont("helvetica", "normal"); doc.setFontSize(8.3); doc.setTextColor(...INK);
-        const row = (lab, o) => { if (!o) return; doc.setFont("helvetica", "bold"); doc.text(lab, 12, y + 3); doc.setFont("helvetica", "normal");
-          doc.text(`Qur'an ${hm(o.q)}  ·  Audio Qaaidah ${hm(o.qd)}  ·  Bridge ${hm(o.br)}  ·  Arabic ${hm(o.ar)}  ·  Islamic Studies ${hm(o.is)}`, 40, y + 3); y += 5; };
-        row("This month", T.mo); row("Altogether", T.all); y += 3; }
-      // ---- online Arabic and Islamic Studies (SchoolTilaawah quizzes and games)
-      if (p.slq && y < H - 40) { const S = p.slq;
+      // ---- time in SchoolTilaawah, altogether: only what is switched on for this pupil, plus Arabic and Islamic Studies
+      if (p.stt && y < H - 40) { const T = p.stt.all || p.stt.mo || {}, hm = (m) => m >= 60 ? `${Math.floor(m / 60)}h ${m % 60}m` : `${m || 0}m`, lv = p.lv || {};
+        const qd = !!lv.q?.on, br = !!lv.b?.on, qu = !!(lv.r?.on || p.hifz || (!qd && !br));
+        const parts = []; if (qu) parts.push(`Qur'an ${hm(T.q)}`); if (qd) parts.push(`Audio Qaaidah ${hm(T.qd)}`); if (br) parts.push(`Bridge ${hm(T.br)}`);
+        parts.push(`Arabic ${hm(T.ar)}`, `Islamic Studies ${hm(T.is)}`);
+        y = sec(y, "Time in SchoolTilaawah"); doc.setFontSize(8.3); doc.setTextColor(...INK);
+        doc.setFont("helvetica", "bold"); doc.text("Altogether", 12, y + 3); doc.setFont("helvetica", "normal"); doc.text(parts.join("  ·  "), 46, y + 3); y += 10; }
+      // ---- online Arabic and Islamic Studies: topics passed out of topics released
+      if ((p.slq || REL) && y < H - 40) { const S = p.slq || {}, PS = (p.slqt && p.slqt.ps) || null;
         y = sec(y, "Online Arabic & Islamic Studies"); doc.setFontSize(8.3); doc.setTextColor(...INK);
-        const row = (lab, o) => { o = o || {}; doc.setFont("helvetica", "bold"); doc.text(lab, 12, y + 3); doc.setFont("helvetica", "normal");
-          doc.text(o.p || o.n || o.t ? `${o.p || 0} points  ·  ${o.n || 0} topic${o.n === 1 ? "" : "s"} passed  ·  ${o.t ? `average Topic Challenge score ${o.b || 0}% (${o.t} topic${o.t === 1 ? "" : "s"} tried)` : "no Topic Challenge tried yet"}` : "Not started yet", 46, y + 3); y += 5; };
-        row("Arabic", S.ar); row("Islamic Studies", S.is); y += 3; }
+        const row = (lab, k) => { const o = S[k] || {}, rel = REL && Array.isArray(REL[k]) ? REL[k] : null;
+          const passed = rel && PS ? rel.filter(id => PS.includes(id)).length : (o.n || 0);
+          const txt = rel ? `${passed} of ${rel.length} topic${rel.length === 1 ? "" : "s"} passed` : `${passed} topic${passed === 1 ? "" : "s"} passed`;
+          const extra = o.t ? `  ·  average Topic Challenge score ${o.b || 0}%` : "";
+          doc.setFont("helvetica", "bold"); doc.text(lab, 12, y + 3); doc.setFont("helvetica", "normal");
+          doc.text(rel && !rel.length ? "No topics released yet" : (o.p || o.n || o.t || rel ? `${txt}  ·  ${o.p || 0} points${extra}` : "Not started yet"), 46, y + 3); y += 5; };
+        row("Arabic", "ar"); row("Islamic Studies", "is"); y += 5; }
       // ---- comments
       if (y < H - 30) { y = sec(y, "Teacher comments"); doc.setFont("helvetica", "normal"); doc.setFontSize(8.5); doc.setTextColor(...INK);
         const cm = (p.cm || []).slice().reverse(); if (!cm.length) { doc.setTextColor(...GREY); doc.text("No comments yet.", 14, y); }
