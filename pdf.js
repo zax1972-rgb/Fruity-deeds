@@ -22,6 +22,40 @@ window.PDF = (() => {
     doc.setTextColor(40, 24, 64); return 32;
   }
   const out = (doc, name) => A.save(name, doc.output("blob"));
+  // ---- view a PDF on screen (pdf.js draws each page), with a button to save it
+  const addScript = (src) => new Promise((ok, no) => { const s = document.createElement("script"); s.src = src; s.onload = ok; s.onerror = () => no(new Error("Could not load " + src)); document.head.appendChild(s); });
+  async function pdfLib() {
+    if (!window.pdfjsWorker) await addScript("vendor/pdf.worker.min.js");
+    if (!window.pdfjsLib) await addScript("vendor/pdf.min.js");
+    try { window.pdfjsLib.GlobalWorkerOptions.workerSrc = "vendor/pdf.worker.min.js"; } catch (e) {}
+    return window.pdfjsLib; }
+  async function view(doc, name, title) {
+    const old = document.getElementById("pdfview"); if (old) old.remove();
+    const ov = document.createElement("div"); ov.id = "pdfview";
+    ov.style.cssText = "position:fixed;inset:0;z-index:9999;background:rgba(40,24,64,.94);display:flex;flex-direction:column";
+    ov.innerHTML = `<div style="display:flex;gap:8px;align-items:center;padding:10px 12px;padding-top:max(10px,env(safe-area-inset-top));background:#5b2a9e;color:#fff;flex-wrap:wrap">
+      <b style="flex:1;min-width:140px;font:700 17px system-ui,sans-serif">${A.esc ? A.esc(title || name) : (title || name)}</b><span id="pvn" style="font:14px system-ui,sans-serif;opacity:.85"></span>
+      <button class="btn" id="pvsave" style="padding:6px 12px;font-size:14px">⬇️ Save as PDF</button><button class="btn" id="pvx" style="padding:6px 12px;font-size:14px">✕ Close</button></div>
+      <div id="pvpages" style="flex:1;overflow:auto;-webkit-overflow-scrolling:touch;padding:14px 8px 40px;display:flex;flex-direction:column;align-items:center;gap:14px"><div style="color:#fff;font:16px system-ui,sans-serif;margin-top:20vh">Getting the reports ready…</div></div>`;
+    document.body.appendChild(ov);
+    const close = () => { ov.remove(); removeEventListener("keydown", key); }, key = (e) => { if (e.key === "Escape") close(); };
+    addEventListener("keydown", key); ov.querySelector("#pvx").onclick = close;
+    ov.querySelector("#pvsave").onclick = () => out(doc, name);
+    const box = ov.querySelector("#pvpages");
+    let pdf; try { const lib = await pdfLib(); pdf = await lib.getDocument({ data: new Uint8Array(doc.output("arraybuffer")), isEvalSupported: false }).promise; }
+    catch (e) { box.innerHTML = `<div style="color:#fff;font:16px system-ui,sans-serif;margin-top:20vh;text-align:center">These reports can't be shown here (${String(e.message || e).replace(/[<&]/g, "")}).<br>Press <b>Save as PDF</b> instead.</div>`; return; }
+    box.innerHTML = ""; ov.querySelector("#pvn").textContent = `${pdf.numPages} page${pdf.numPages === 1 ? "" : "s"}`;
+    const pages = [];
+    for (let i = 1; i <= pdf.numPages; i++) { const c = document.createElement("canvas"); c.dataset.n = i;
+      c.style.cssText = "width:min(100%,900px);aspect-ratio:210/297;background:#fff;border-radius:6px;box-shadow:0 4px 18px rgba(0,0,0,.35)"; box.appendChild(c); pages.push(c); }
+    const done = new Set(), draw = async (c) => { const n = +c.dataset.n; if (done.has(n) || !ov.isConnected) return; done.add(n);
+      const pg = await pdf.getPage(n), w = c.clientWidth || 800, v1 = pg.getViewport({ scale: 1 }); c.style.aspectRatio = `${v1.width}/${v1.height}`;
+      const sc = Math.min(3, (w * Math.min(2, window.devicePixelRatio || 1)) / v1.width), vp = pg.getViewport({ scale: sc });
+      c.width = Math.floor(vp.width); c.height = Math.floor(vp.height);
+      await pg.render({ canvasContext: c.getContext("2d"), viewport: vp }).promise; };
+    if ("IntersectionObserver" in window) { const io = new IntersectionObserver((es) => es.forEach(e => { if (e.isIntersecting) draw(e.target); }), { root: box, rootMargin: "800px 0px" }); pages.forEach(c => io.observe(c)); }
+    else for (const c of pages) await draw(c);
+  }
   const clip = (doc, s, w) => { s = String(s ?? ""); if (doc.getTextWidth(s) <= w) return s; while (s.length > 1 && doc.getTextWidth(s + "…") > w) s = s.slice(0, -1); return s + "…"; };
 
   // Hifdth mode: new juz every day, last juz a quarter a day, old hifdh by juz
@@ -218,7 +252,9 @@ window.PDF = (() => {
       if (A.defStamp) { try { const ip = doc.getImageProperties(A.defStamp), sw = 46, sh = sw * ip.height / ip.width; doc.addImage(A.defStamp, "PNG", W - 14 - sw, H - 12 - sh, sw, sh, "stamp", "MEDIUM", 6); } catch (e) { } }
       doc.setFont("helvetica", "normal"); doc.setFontSize(7.5); doc.setTextColor(...GREY); doc.text(`Quraan and Behaviour tracker  |  Noor ul Islam Primary School  |  ${dateLong}`, W / 2, H - 7, { align: "center" }); doc.setTextColor(...INK);
     }
-    out(doc, sel.length === 1 ? `Student report ${A.nm(sel[0])}.pdf` : `Student reports ${A.classes[A.cid]?.name || ""}.pdf`);
+    const fname = sel.length === 1 ? `Student report ${A.nm(sel[0])}.pdf` : `Student reports ${A.classes[A.cid]?.name || ""}.pdf`;
+    if (info && info.view) return view(doc, fname, sel.length === 1 ? `Student report · ${A.nm(sel[0])}` : `Student reports · ${A.classes[A.cid]?.name || ""}`);
+    out(doc, fname);
   }
   async function classList(c, ps) {
     const doc = ready(); if (!doc) return; let y = header(doc, "Class list", c.name);
