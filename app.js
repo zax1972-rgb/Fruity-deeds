@@ -1322,7 +1322,66 @@ function wireTracker(p) {
 }
 
 // ---------- OVERVIEW ----------
+// ---------- Class overview: Arabic and Islamic Studies (online in SchoolTilaawah) ----------
+const ovTabs = () => `<div class="ovtabs">${[["class", "📈 Class"], ["ar", "🔤 Arabic"], ["is", "🕌 Islamic Studies"]].map(([k, t]) => `<button data-ot="${k}" class="${(A.ovTab || "class") === k ? "on" : ""}">${t}</button>`).join("")}</div>`;
+function wireOvTabs() { const t = $("#view").querySelector(".ovtabs"); if (t) t.onclick = e => { const b = e.target.closest("[data-ot]"); if (!b) return; A.ovTab = b.dataset.ot; renderOverview(); }; }
+const LEARN_URL = "https://zax1972-rgb.github.io/tilaawah-web/learn/";
+const LEARN_T = {};
+async function learnTopicList(subj) {
+  if (window.TILAAWAH_READING && window.TILAAWAH_READING.learnTopics) return window.TILAAWAH_READING.learnTopics(subj);
+  if (!LEARN_T[subj]) LEARN_T[subj] = await (await fetch(LEARN_URL + (subj === "is" ? "islamic.json" : "arabic.json"))).json();
+  return LEARN_T[subj];
+}
+async function renderLearnOv(subj) {
+  const all = pupils(), c = cls(); if (!c) return;
+  const nameS = subj === "ar" ? "Arabic" : "Islamic Studies", icon = subj === "ar" ? "🔤" : "🕌";
+  const bar = `<div class="bar">${classSel()}<span class="grow"></span>${ovTabs()}</div>`;
+  $("#view").innerHTML = bar + `<div class="card ovcard"><h2 class="ovh">${icon} ${nameS} — online in SchoolTilaawah</h2><p class="muted">Loading the topics…</p></div>`; wireOvTabs();
+  let topics = [], rel = null, relErr = "";
+  try { topics = await learnTopicList(subj); } catch (e) { topics = []; }
+  try { rel = window.TILAAWAH_READING && window.TILAAWAH_READING.learnRel ? await window.TILAAWAH_READING.learnRel(c.id) : null; } catch (e) { relErr = e.message; }
+  if ((A.ovTab || "class") !== subj || !cls() || cls().id !== c.id) return;   // the teacher moved on while loading
+  const re = subj === "is" ? /^is/ : /^(?!is)/, y = yearOf(c.name);
+  const T = p => p.slqt || {}, best = (p, id) => (T(p).bs || {})[id], passed = (p, id) => (T(p).ps || []).includes(id);
+  const used = new Set(); all.forEach(p => { Object.keys(T(p).bs || {}).forEach(id => re.test(id) && used.add(id)); (T(p).ps || []).forEach(id => re.test(id) && used.add(id)); });
+  const relIds = rel ? (rel[subj] || []) : null;
+  const list = (topics || []).filter(t => relIds ? relIds.includes(t.id) || used.has(t.id) : used.has(t.id)).sort((a, b) => (a.year - b.year) || (a.n - b.n));
+  const S = p => ((p.slq || {})[subj]) || {};
+  const started = all.filter(p => (S(p).p || 0) > 0 || (S(p).t || 0) > 0), tried = all.filter(p => (S(p).t || 0) > 0);
+  const avgB = tried.length ? Math.round(sum(tried.map(p => S(p).b || 0)) / tried.length) : 0;
+  const passTot = sum(all.map(p => list.filter(t => passed(p, t.id)).length)), ptsTot = sum(all.map(p => S(p).p || 0));
+  const col = v => v == null ? "" : v >= 80 ? "lv-g" : v >= 50 ? "lv-a" : "lv-r";
+  // sorting: click a column title (most first, then least first)
+  const sk = A.lsSort || { k: "p", d: -1 }, val = (p, k) => k === "name" ? nm(p).toLowerCase() : k === "p" ? S(p).p || 0 : k === "n" ? list.filter(t => passed(p, t.id)).length : k === "b" ? (S(p).t ? S(p).b || 0 : -1) : (best(p, k) ?? -1);
+  const rows = all.slice().sort((a, b) => { const x = val(a, sk.k), z = val(b, sk.k); return (x < z ? -1 : x > z ? 1 : 0) * (sk.k === "name" ? -sk.d : sk.d) || nm(a).localeCompare(nm(b)); });
+  const th = (k, t, tip) => `<th data-lk="${esc(k)}" title="${esc(tip || "Sort")}" class="${sk.k === k ? "on" : ""}">${t}${sk.k === k ? (sk.d < 0 ? " ▼" : " ▲") : ""}</th>`;
+  const topicStat = t => { const b = all.map(p => best(p, t.id)).filter(v => v != null); return { tried: b.length, avg: b.length ? Math.round(sum(b) / b.length) : null, pass: all.filter(p => passed(p, t.id)).length }; };
+  const relNote = rel ? `${relIds.length} topic${relIds.length === 1 ? "" : "s"} released to this class.` : relErr ? `Couldn't check which topics are released (${esc(relErr)}).` : window.TILAAWAH_READING ? `Sign in to SchoolTilaawah (the تلاوة button) to see which topics are released; showing the topics pupils have tried.` : `Showing the topics pupils have tried.`;
+  $("#view").innerHTML = bar + `<div class="card ovcard"><h2 class="ovh">${icon} ${nameS} — online in SchoolTilaawah</h2>
+    <p class="muted">${relNote} Topic Challenge scores are each pupil's best, out of 100; 80% passes the topic.</p>
+    <div class="ovk">
+      <div><b>${list.length}</b><span>topics ${rel ? "released" : "tried"}</span></div>
+      <div><b>${started.length} / ${all.length}</b><span>pupils have started</span><i class="ovbar"><i style="width:${all.length ? started.length / all.length * 100 : 0}%"></i></i></div>
+      <div><b>${tried.length ? avgB + "%" : "—"}</b><span>average Topic Challenge score</span></div>
+      <div><b>${passTot}${list.length ? " / " + list.length * all.length : ""}</b><span>topics passed in all</span></div>
+      <div><b>${ptsTot}</b><span>points earned (right answers)</span></div>
+    </div>
+    ${list.length ? `<h3 style="margin:6px 0">Topics</h3><div class="lstop">${list.map(t => { const st = topicStat(t); return `<div class="lst"><div><small>${t.unit ? esc(t.unit) + " · " : ""}Year ${t.year} · ${t.n}</small><b>${esc(t.title)}</b></div>
+        <div class="lstv ${col(st.avg)}">${st.avg == null ? "—" : st.avg + "%"}</div><div class="muted" style="font-size:12px">${st.tried} tried · ${st.pass} passed</div><i class="ovbar"><i style="width:${all.length ? st.pass / all.length * 100 : 0}%"></i></i></div>`; }).join("")}</div>` : `<p class="muted">No ${nameS} results yet. They arrive from SchoolTilaawah once pupils try the topics (the tracker needs to be signed in to SchoolTilaawah to collect them).</p>`}
+    <h3 style="margin:14px 0 6px">Every pupil</h3>
+    <div class="lstw"><table class="ovt lsT"><thead><tr>${th("name", "Pupil")}${th("p", "Points")}${th("n", "Passed")}${th("b", "Average")}${list.map(t => th(t.id, `<span>${t.n}. ${esc(t.title)}</span>`, `${t.title} — sort by this topic`)).join("")}</tr></thead>
+    <tbody>${rows.map(p => `<tr data-id="${p.id}"><td><b>${esc(nm(p))}</b></td><td>${S(p).p || 0}</td><td>${list.filter(t => passed(p, t.id)).length}${list.length ? " / " + list.length : ""}</td><td class="${S(p).t ? col(S(p).b || 0) : ""}">${S(p).t ? (S(p).b || 0) + "%" : "—"}</td>
+      ${list.map(t => { const b = best(p, t.id), ok = passed(p, t.id); return `<td class="${col(b)}">${b == null ? (ok ? "✓" : "—") : b + "%" + (ok ? " ✓" : "")}</td>`; }).join("")}</tr>`).join("")}</tbody></table></div>
+    <div class="row" style="margin-top:10px"><button class="btn sm" id="lsCsv">⬇ Download CSV</button></div></div>`;
+  wireOvTabs();
+  $("#view").querySelector(".lsT thead").onclick = e => { const h = e.target.closest("[data-lk]"); if (!h) return; const k = h.dataset.lk; A.lsSort = sk.k === k ? { k, d: -sk.d } : { k, d: k === "name" ? 1 : -1 }; renderLearnOv(subj); };
+  $("#view").querySelector(".lsT tbody").onclick = e => { const tr = e.target.closest("tr[data-id]"); if (tr) { A.pid = tr.dataset.id; go("tracker"); } };
+  $("#lsCsv").onclick = () => { const q = v => `"${String(v).replace(/"/g, '""')}"`;
+    const lines = [["Pupil", "Points", "Passed", "Average %", ...list.map(t => `${t.n}. ${t.title}`)].map(q).join(","), ...rows.map(p => [nm(p), S(p).p || 0, list.filter(t => passed(p, t.id)).length, S(p).t ? S(p).b || 0 : "", ...list.map(t => { const b = best(p, t.id); return b == null ? (passed(p, t.id) ? "passed" : "") : b + (passed(p, t.id) ? " (passed)" : ""); })].map(q).join(","))];
+    save(`${c.name} ${nameS} online.csv`, new Blob(["\ufeff" + lines.join("\n")], { type: "text/csv" })); };
+}
 function renderOverview() {
+  if ((A.ovTab || "class") !== "class") return renderLearnOv(A.ovTab);
   const all = pupils(), c = cls(); if (!c) return;
   const y = yearOf(c.name), mx = gmax(y), thisWk = wk(new Date());
   const tests = p => (p.tests || []).filter(t => !t.ab);
@@ -1354,7 +1413,7 @@ function renderOverview() {
   const H = [["name", "Student"], ["year", "Year"], ["mem", "Qur'an memorised"], ["avg", "Avg grade"], ["trend", "Trend"], ["tests", "Tests"], ["last", "Last test"], ["week", "This week"], ["unread", "Weeks unread"], ["pts", "Points"], ["need", "Needs attention"]];
   const gcol = (g, m) => g == null ? "#999" : g / m >= .8 ? "#1aa251" : g / m >= .6 ? "#e08a00" : "#d9303b";
   const short = p => (p.first || "") + (p.last ? " " + p.last[0] + "." : "");
-  $("#view").innerHTML = `<div class="bar">${classSel()}<span class="grow"></span></div>
+  $("#view").innerHTML = `<div class="bar">${classSel()}<span class="grow"></span>${ovTabs()}</div>
   <div class="card ovcard"><h2 class="ovh">📈 Class overview</h2>
    <div class="ovk">
     <div><b>${all.length}</b><span>students</span></div>
@@ -1393,6 +1452,7 @@ function renderOverview() {
   </div>`;
   $("#csel").onchange = e => A.setClass(e.target.value);
   $("#ovshow").onchange = e => { A.ovShow = e.target.value; renderOverview(); };
+  wireOvTabs();
   $("#view").querySelector(".ovt thead").onclick = e => { const th = e.target.closest("[data-sk]"); if (!th) return; const k = th.dataset.sk;
     A.ovSort = S0.k === k ? { k, d: -S0.d } : { k, d: k === "name" ? 1 : -1 }; renderOverview(); };
   const openP = e => { const a = e.target.closest("[data-op]"); if (a) { e.preventDefault(); A.pid = a.dataset.op; go("tracker"); } };

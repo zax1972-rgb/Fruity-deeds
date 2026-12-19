@@ -158,6 +158,14 @@
     try { keep(await post(`${AUTH}/accounts:signInWithPassword?key=${TL.apiKey}`, { email: r.form.em.trim(), password: r.form.pw, returnSecureToken: true })); return true; }
     catch (e) { return signInBox(e.message); }
   }
+  // Arabic & Islamic Studies points earned in SchoolTilaawah since the last approval
+  const quizOf = (st, tp) => tp ? Math.max(0, ((st.lq && st.lq.p) || 0) - ((tp.lqA || {})[st.src] || 0)) : 0;
+  async function approveQuiz(st, give) {
+    const app = A(), tp = st.tp; if (!tp) return 0; const now = (st.lq && st.lq.p) || 0;
+    let a = 0; await app.mutate(tp.id, (d) => { d.lqA = d.lqA || {}; a = Math.max(0, now - (d.lqA[st.src] || 0)); d.lqA[st.src] = now;
+      if (give && a > 0) { d.log = d.log || []; const s2 = (st.lq && st.lq.s) || {}; d.log.push({ i: nid(), t: Date.now(), v: a, r: `Arabic & Islamic Studies in SchoolTilaawah (${a} right answer${a === 1 ? '' : 's'})`, e: '📚', k: 'ind', by: app.me?.name || 'Teacher' }); } });
+    tp.lqA = { ...(tp.lqA || {}), [st.src]: now }; return give ? a : 0;
+  }
   async function open() {
     const app = A(); if (!app?.db) return;
     if (!S?.rt && !await signInBox()) return;
@@ -171,19 +179,19 @@
     const opts = (st) => `<option value="">Not linked</option>` + tps.map((p) => `<option value="${esc(p.id)}"${st.tp?.id === p.id ? ' selected' : ''}>${esc(`${p.first} ${p.last}`.trim())}${clsName(p) ? ' · ' + esc(clsName(p)) : ''}</option>`).join('');
     let showAll = false;
     const rows = () => {
-      const vis = sts.filter((st) => showAll || pendingOf(st, st.tp) > 0);
+      const vis = sts.filter((st) => showAll || pendingOf(st, st.tp) > 0 || quizOf(st, st.tp) > 0);
       return vis.map((st) => {
-        const i = sts.indexOf(st), m = pendingOf(st, st.tp), pts = Math.floor(m / MIN_PER_PT), sp = m ? splitOf(st, st.tp) : {};
+        const i = sts.indexOf(st), m = pendingOf(st, st.tp), pts = Math.floor(m / MIN_PER_PT), sp = m ? splitOf(st, st.tp) : {}, q = quizOf(st, st.tp);
         return `<tr data-i="${i}"><td><b>${esc(st.name)}</b><br><span class="muted">${esc(st.cls)}</span></td>
-          <td>${m ? `<b>${hm(m)}</b>${splitTxt(sp)}` : '<span class="muted">nothing new</span>'}</td><td><b style="color:#1faa59">${pts ? '+' + pts : ''}</b></td>
+          <td>${m ? `<b>${hm(m)}</b>${splitTxt(sp)}` : '<span class="muted">nothing new</span>'}</td><td><b style="color:#1faa59">${pts ? '+' + pts : ''}</b></td><td>${q ? `<b style="color:#7b2fbe">+${q}</b><br><span class="muted">${(() => { const S2 = (st.lq && st.lq.s) || {}; return `🔤 ${(S2.ar || {}).p || 0} · 🕌 ${(S2.is || {}).p || 0} in all`; })()}</span>` : ''}</td>
           <td><select data-l="${i}" style="max-width:190px">${opts(st)}</select>${st.tp && !st.linked ? '<br><span class="muted">matched by name</span>' : ''}</td>
-          <td style="white-space:nowrap">${st.tp && m ? `<button class="btn sm p" data-ok="${i}"${pts ? '' : ' disabled title="Under 3 minutes: it waits for more reading"'}>Approve</button> <button class="btn sm r" data-no="${i}">Don't approve</button>` : ''}</td></tr>`;
-      }).join('') || `<tr><td colspan="5" class="muted">No reading waiting for approval.</td></tr>`;
+          <td style="white-space:nowrap">${st.tp && (m || q) ? `<button class="btn sm p" data-ok="${i}"${pts || q ? '' : ' disabled title="Under 3 minutes: it waits for more reading"'}>Approve</button> <button class="btn sm r" data-no="${i}">Don't approve</button>` : ''}</td></tr>`;
+      }).join('') || `<tr><td colspan="6" class="muted">No reading or quiz points waiting for approval.</td></tr>`;
     };
     await app.dialog(`<h2>📖 Reading in SchoolTilaawah</h2>
-      <p class="muted">Time read in the SchoolTilaawah app since it was last approved: the Qur'an, the Audio Qaaidah and the Bridge to Quraan together, with the Qaaidah and Bridge shown underneath. One approval covers all of a pupil's reading. Every hour is worth ${PTS_HR} points (1 point for every 3 minutes). Approve, or don't approve, each pupil's time. SchoolTilaawah keeps the last two weeks, so approve at least once a fortnight.</p>
+      <p class="muted">Time read in the SchoolTilaawah app since it was last approved: the Qur'an, the Audio Qaaidah and the Bridge to Quraan together, with the Qaaidah and Bridge shown underneath. One approval covers all of a pupil's reading. Every hour is worth ${PTS_HR} points (1 point for every 3 minutes). Arabic and Islamic Studies points (one for each right answer) also wait here for your approval. Approve, or don't approve, each pupil's time. SchoolTilaawah keeps the last two weeks, so approve at least once a fortnight.</p>
       <div class="row" style="gap:8px;margin-bottom:8px"><button class="btn sm p" id="tlAll">Approve everyone shown</button><button class="btn sm" id="tlTp" title="Release Arabic and Islamic Studies topics to a class">📚 Topics</button><button class="btn sm" id="tlPs" title="Send every pupil's passes, comments and stamps to SchoolTilaawah now">📤 Send stamps & passes</button><label class="sw"><input type="checkbox" id="tlShow"> Show pupils with nothing new</label><span class="grow"></span><span class="muted">${esc(S?.email || '')}</span> <button class="btn sm" id="tlOut">Sign out of SchoolTilaawah</button></div>
-      <div style="max-height:60vh;overflow:auto"><table class="stack"><thead><tr><th>SchoolTilaawah pupil</th><th>Time read</th><th>Points</th><th>Fruitful Deeds pupil</th><th></th></tr></thead><tbody id="tlRows">${rows()}</tbody></table></div>
+      <div style="max-height:60vh;overflow:auto"><table class="stack"><thead><tr><th>SchoolTilaawah pupil</th><th>Time read</th><th>Points</th><th title="Arabic and Islamic Studies points (one for each right answer) since the last approval">Arabic & IS</th><th>Fruitful Deeds pupil</th><th></th></tr></thead><tbody id="tlRows">${rows()}</tbody></table></div>
       <div class="row" style="margin-top:12px"><button class="btn" data-v="x">Close</button></div>`, (d, close) => {
       const redraw = () => { d.querySelector('#tlRows').innerHTML = rows(); };
       d.addEventListener('change', async (e) => {
@@ -195,14 +203,15 @@
         const ok = e.target.closest('[data-ok]'), no = e.target.closest('[data-no]');
         if (ok || no) { e.stopPropagation(); const st = sts[+(ok || no).dataset[ok ? 'ok' : 'no']]; (ok || no).disabled = true;
           if (!st.linked) await link(st, tps, st.tp.id);
-          const p = await approve(st, !!ok); app.toast(ok ? `+${p} points for ${st.tp.first}` : `${st.tp.first}'s reading time was not approved`); redraw(); return; }
+          const p = pendingOf(st, st.tp) ? await approve(st, !!ok) || 0 : 0, qq = quizOf(st, st.tp) ? await approveQuiz(st, !!ok) : 0;
+          app.toast(ok ? `+${p + qq} points for ${st.tp.first}${qq ? ` (${qq} for Arabic & Islamic Studies)` : ''}` : `${st.tp.first}'s points were not approved`); redraw(); return; }
         if (e.target.id === 'tlTp') { e.stopPropagation(); topicsBox(); return; }
         if (e.target.id === 'tlPs') { e.stopPropagation(); e.target.disabled = true; e.target.textContent = 'Sending…';
           psMap(true).then(() => psPush(null, true)).then((n) => { e.target.disabled = false; e.target.textContent = '📤 Send stamps & passes'; app.toast(psErr ? `Sent for ${n} pupils — some failed: ${psErr}` : `Stamps and passes sent for ${n} pupils.`, 6000); })
             .catch((er) => { e.target.disabled = false; e.target.textContent = '📤 Send stamps & passes'; app.toast('Could not send: ' + er.message, 6000); }); return; }
-        if (e.target.id === 'tlAll') { e.stopPropagation(); const todo = sts.filter((st) => st.tp && Math.floor(pendingOf(st, st.tp) / MIN_PER_PT) > 0);
+        if (e.target.id === 'tlAll') { e.stopPropagation(); const todo = sts.filter((st) => st.tp && (Math.floor(pendingOf(st, st.tp) / MIN_PER_PT) > 0 || quizOf(st, st.tp) > 0));
           if (!todo.length) return app.toast('Nothing to approve.');
-          let n = 0; for (const st of todo) { if (!st.linked) await link(st, tps, st.tp.id); n += await approve(st, true); }
+          let n = 0; for (const st of todo) { if (!st.linked) await link(st, tps, st.tp.id); if (Math.floor(pendingOf(st, st.tp) / MIN_PER_PT) > 0) n += (await approve(st, true)) || 0; if (quizOf(st, st.tp) > 0) n += await approveQuiz(st, true); }
           app.toast(`Approved: ${n} points for ${todo.length} pupil${todo.length > 1 ? 's' : ''}`); redraw(); return; }
         if (e.target.id === 'tlOut') { e.stopPropagation(); S = null; saveS(); close({ v: null }); app.toast('Signed out of SchoolTilaawah on this device.'); }
       });
@@ -282,24 +291,29 @@
     } catch (err) { await A().dialog(`<h2>It couldn't be deleted</h2><p>${esc(err.code === 403 ? 'SchoolTilaawah said “not allowed”: only the teacher account that made this class (or the madrasah) can delete it.' : err.message)}</p><p class="muted">Signed in to SchoolTilaawah as ${esc(S?.email || '')}${err.code ? ' · code ' + err.code : ''}</p><div class="row" style="margin-top:14px"><button class="btn" data-v="x">OK</button></div>`); forget(); try { await redraw(); } catch (e3) { } }
     return true;
   }
+  // league values: reading time, āyāt memorised, or Arabic / Islamic Studies points (all time) from SchoolTilaawah
+  const LQT = () => LG.tab === 'a' || LG.tab === 'i';
+  const lqPts = (k) => { let l = k.lq; try { if (typeof l === 'string') l = JSON.parse(l); } catch (e) { l = null; } const a = l && l.s ? l.s[LG.tab === 'a' ? 'ar' : 'is'] : null; return a ? a.p || 0 : 0; };
+  const fmtV = (v) => LG.tab === 't' ? fmtRd(v) : `${v} <small>${LQT() ? 'pts' : 'āyāt'}</small>`;
+  const LTABS = (cls) => `<div class="lgTabs${cls || ''}"><button data-lt="t" class="${LG.tab === 't' ? 'on' : ''}">Reading time</button><button data-lt="m" class="${LG.tab === 'm' ? 'on' : ''}">Memorised</button><button data-lt="a" class="${LG.tab === 'a' ? 'on' : ''}">🔤 Arabic</button><button data-lt="i" class="${LG.tab === 'i' ? 'on' : ''}">🕌 Islamic Studies</button></div>${LQT() ? `<p class="note">${LG.tab === 'a' ? 'Arabic' : 'Islamic Studies'} points in SchoolTilaawah: one for each right answer, since they started.</p>` : ''}`;
   function classTable(c, kids, at) {
     const m = monKey(), key = LG.tab === 't' ? 'rd' : 'mem', joined = kids.filter((k) => !k.teacher);
-    const rows = kids.map((k) => ({ n: k.name || '', v: k.m === m ? (k[key] || 0) : 0, on: !!k.dev, t: !!k.teacher, f: k.fruit, del: !k.fdOnly && !k.teacher && c.id && !String(c.id).startsWith('fd:') ? `${c.id}|${k.id}|${k.name || ''}` : '' })).sort((a, b) => b.v - a.v || a.n.localeCompare(b.n));
+    const rows = kids.map((k) => ({ n: k.name || '', v: LQT() ? lqPts(k) : k.m === m ? (k[key] || 0) : 0, on: !!k.dev, t: !!k.teacher, f: k.fruit, del: !k.fdOnly && !k.teacher && c.id && !String(c.id).startsWith('fd:') ? `${c.id}|${k.id}|${k.name || ''}` : '' })).sort((a, b) => b.v - a.v || a.n.localeCompare(b.n));
     const logo = document.getElementById('logoimg')?.src || '';
     return `${c.msg ? `<div class="lgMsg"><p>${esc(c.msg).replace(/\n/g, '<br>')}</p>${c.teacher ? `<p class="lgBy">${esc(c.teacher)}</p>` : ''}<p class="dt">${new Date(c.msgT || Date.now()).toLocaleDateString('en-GB', { month: 'short', day: 'numeric', year: 'numeric' })}</p></div><hr class="lgHr">` : ''}
       <div class="lgTitle"><h2>${logo ? `<img class="lgLogo" src="${esc(logo)}" alt="">` : ''}${esc(c.name || 'Class')}</h2>${CNT(joined.length)}</div>
       <p class="lgUpd"><b>Last updated:</b> ${esc(when(at))} <span>(local time)</span> · ${monName(m)}, starts again on ${nextMon(m)}</p>
       <div class="lgTot"><span>Class total this month</span><b>${fmtRd(kids.reduce((a, k) => a + (k.m === m ? k.rd || 0 : 0), 0))}</b><b>${kids.reduce((a, k) => a + (k.m === m ? k.mem || 0 : 0), 0)} <small>āyāt memorised</small></b></div>
-      <div class="lgTabs"><button data-lt="t" class="${LG.tab === 't' ? 'on' : ''}">Reading time</button><button data-lt="m" class="${LG.tab === 'm' ? 'on' : ''}">Memorised</button></div>
-      <table class="lgT"><thead><tr><th>Pos</th><th>Name</th><th>${LG.tab === 't' ? 'Time' : 'Āyāt'}</th></tr></thead><tbody>
+      ${LTABS()}
+      <table class="lgT"><thead><tr><th>Pos</th><th>Name</th><th>${LG.tab === 't' ? 'Time' : LQT() ? 'Points' : 'Āyāt'}</th></tr></thead><tbody>
       ${rows.map((r, i) => `<tr><td class="pos">${i < 3 && r.v ? medal(i + 1) : i + 1}</td><td class="who"><div class="whow">${avatar(r.n, r.f)}<span class="nm">${esc(r.n)}${r.t ? ' <span class="tBadge">teacher</span>' : ''}</span>${r.del ? BIN('dk', r.del, 'Delete ' + r.n) : ''}</div></td>
-        <td class="v">${LG.tab === 't' ? fmtRd(r.v) : `${r.v} <small>āyāt</small>`}</td></tr>`).join('') || '<tr><td colspan="3" class="note">Nobody yet this month.</td></tr>'}</tbody></table>`;
+        <td class="v">${fmtV(r.v)}</td></tr>`).join('') || '<tr><td colspan="3" class="note">Nobody yet this month.</td></tr>'}</tbody></table>`;
   }
   function schoolTable(S, all, at) {
-    const m = monKey(), key = LG.tab === 't' ? 'rd' : 'mem', val = (k) => (k.m === m ? (k[key] || 0) : 0), byC = LG.sv === 'c';
+    const m = monKey(), key = LG.tab === 't' ? 'rd' : 'mem', val = (k) => LQT() ? lqPts(k) : (k.m === m ? (k[key] || 0) : 0), byC = LG.sv === 'c';
     const rows = byC
       ? S.classes.map((c) => { const ks = all[c.id] || [], j = ks.filter((k) => !k.teacher).length, tot = ks.reduce((a, k) => a + val(k), 0), avg = j ? Math.round(tot / j) : 0;
-          return { id: c.id, del: c.id.startsWith('fd:') ? '' : `${c.id}|${c.sid || ''}|${c.name || 'Class'}`, n: c.name || 'Class', sub: `${c.teacher ? c.teacher + ' · ' : ''}${j} pupil${j === 1 ? '' : 's'} · ${LG.tab === 't' ? `${avg} min` : `${avg} āyāt`} each on average`, v: tot }; })
+          return { id: c.id, del: c.id.startsWith('fd:') ? '' : `${c.id}|${c.sid || ''}|${c.name || 'Class'}`, n: c.name || 'Class', sub: `${c.teacher ? c.teacher + ' · ' : ''}${j} pupil${j === 1 ? '' : 's'} · ${LG.tab === 't' ? `${avg} min` : LQT() ? `${avg} points` : `${avg} āyāt`} each on average`, v: tot }; })
       : S.classes.flatMap((c) => (all[c.id] || []).filter((k) => !k.teacher).map((k) => ({ n: k.name || '', sub: c.name, v: val(k), f: k.fruit, kd: !k.fdOnly && !c.id.startsWith('fd:') ? `${c.id}|${k.id}|${k.name || ''}` : '' })));
     rows.sort((a, b) => b.v - a.v || a.n.localeCompare(b.n));
     const pupils = S.classes.reduce((a, c) => a + (all[c.id] || []).filter((k) => !k.teacher).length, 0), logo = S.logo || document.getElementById('logoimg')?.src || '';
@@ -307,10 +321,10 @@
       <p class="lgUpd"><b>Last updated:</b> ${esc(when(at))} <span>(local time)</span> · ${S.classes.length} classes · ${monName(m)}, starts again on ${nextMon(m)}</p>
       ${S.id ? `<p class="lgUpd"><b>Madrasah code:</b> <span class="lgCode">${esc(String(S.id).replace(/(.{4})(?=.)/g, '$1-'))}</span> <span>(teachers type this in SchoolTilaawah if the app can't find the madrasah)</span></p>` : ''}
       <div class="lgTabs"><button data-sv="c" class="${byC ? 'on' : ''}">Classes</button><button data-sv="p" class="${byC ? '' : 'on'}">Pupils</button></div>
-      <div class="lgTabs sm"><button data-lt="t" class="${LG.tab === 't' ? 'on' : ''}">Reading time</button><button data-lt="m" class="${LG.tab === 'm' ? 'on' : ''}">Memorised</button></div>
-      <table class="lgT"><thead><tr><th>Pos</th><th>${byC ? 'Class' : 'Name'}</th><th>${byC ? 'Class total' : LG.tab === 't' ? 'Time' : 'Āyāt'}</th></tr></thead><tbody>
+      ${LTABS(' sm')}
+      <table class="lgT"><thead><tr><th>Pos</th><th>${byC ? 'Class' : 'Name'}</th><th>${byC ? 'Class total' : LG.tab === 't' ? 'Time' : LQT() ? 'Points' : 'Āyāt'}</th></tr></thead><tbody>
       ${rows.map((r, i) => `<tr class="${r.id ? 'clk' : ''}"${r.id ? ` data-cl="${esc(r.id)}" title="See the pupils"` : ''}><td class="pos">${i < 3 && r.v ? medal(i + 1) : i + 1}</td><td class="who"><div class="whow">${r.id ? `<span class="av" style="background:${col(r.n)}">${esc(ini(r.n))}</span>` : avatar(r.n, r.f)}<span class="nm">${esc(r.n)}<span class="sub">${esc(r.sub)}</span></span>${r.del ? BIN('dc', r.del, 'Delete the class ' + r.n) : r.kd ? BIN('dk', r.kd, 'Delete ' + r.n) : ''}</div></td>
-        <td class="v">${LG.tab === 't' ? fmtRd(r.v) : `${r.v} <small>āyāt</small>`}</td></tr>`).join('') || '<tr><td colspan="3" class="note">Nobody yet this month.</td></tr>'}</tbody></table>
+        <td class="v">${fmtV(r.v)}</td></tr>`).join('') || '<tr><td colspan="3" class="note">Nobody yet this month.</td></tr>'}</tbody></table>
       ${byC ? '<p class="note">Classes are ranked by their total for the month — everyone in the class added together. Under each class is the average for each pupil. Tap a class to see its pupils.</p>' : ''}`;
   }
   function overlay() {
@@ -552,12 +566,9 @@
     const sts = await readPupils(true), tps = (await app.db.collection('pupils').get()).docs.map((d) => ({ id: d.id, ...d.data() })); matchAll(sts, tps);
     for (const st of sts) {
       const tp = st.tp; if (!tp || (!st.lq && !st.tm)) continue;
-      const had = (tp.lqA || {})[st.src] || 0, now = (st.lq && st.lq.p) || 0, add = Math.max(0, now - had);
-      const tmNew = st.tm ? JSON.stringify(st.tm) : null, lqNew = st.lq && st.lq.s ? JSON.stringify(st.lq.s) : null;
-      if (!add && (!tmNew || JSON.stringify(tp.stt || null) === tmNew) && (!lqNew || JSON.stringify(tp.slq || null) === lqNew)) continue;
-      await app.mutate(tp.id, (d) => { d.lqA = d.lqA || {}; const h = d.lqA[st.src] || 0, a = Math.max(0, now - h);
-        if (a > 0) { d.lqA[st.src] = now; d.log = d.log || []; d.log.push({ i: nid(), t: Date.now(), v: a, r: `Arabic & Islamic Studies quizzes in SchoolTilaawah (${a} right answer${a === 1 ? '' : 's'})`, e: '📚', k: 'ind', by: 'SchoolTilaawah' }); }
-        if (st.tm) d.stt = st.tm; if (st.lq && st.lq.s) d.slq = st.lq.s; });
+      const tmNew = st.tm ? JSON.stringify(st.tm) : null, lqNew = st.lq && st.lq.s ? JSON.stringify(st.lq.s) : null, tpNew = st.lq ? JSON.stringify({ bs: st.lq.bs || {}, ps: st.lq.ps || [] }) : null;
+      if ((!tmNew || JSON.stringify(tp.stt || null) === tmNew) && (!lqNew || JSON.stringify(tp.slq || null) === lqNew) && (!tpNew || JSON.stringify(tp.slqt || null) === tpNew)) continue;
+      await app.mutate(tp.id, (d) => { if (st.tm) d.stt = st.tm; if (st.lq && st.lq.s) d.slq = st.lq.s; if (tpNew) d.slqt = JSON.parse(tpNew); });   // points wait for a teacher's approval
     }
   }
   // ---------- releasing Arabic / Islamic Studies topics to a class ----------
@@ -601,6 +612,12 @@
     }
     await load(); draw();
   }
+  // for the class overview: which topics have been released to the tracker class (needs the SchoolTilaawah sign-in)
+  async function learnRel(trackerCid) {
+    if (!S?.rt) return null;
+    const sch = await findSchool(), c = sch.classes.find((x) => trackerClassOf(x) === trackerCid); if (!c) return null;
+    const d = obj(await fs('GET', `/schools/${c.sid}/classes/${c.id}`)); try { return d.rel ? JSON.parse(d.rel) : {}; } catch (e) { return {}; }
+  }
   setInterval(button, 1500); addEventListener('load', () => setTimeout(button, 800));
-  window.TILAAWAH_READING = { learnAward, topicsBox, changed, psPush, psOf, open, classLeague, schoolLeague, adminCard, pruneLeague };
+  window.TILAAWAH_READING = { learnRel, learnTopics: topics, learnAward, topicsBox, changed, psPush, psOf, open, classLeague, schoolLeague, adminCard, pruneLeague };
 })();
