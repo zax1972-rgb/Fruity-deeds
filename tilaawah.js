@@ -439,7 +439,36 @@
   }
 
   // ---------- Admin (owner only): the SchoolTilaawah league's classes, each with a delete button ----------
+  // when SchoolTilaawah opens Arabic and Islamic Studies to pupils: always, or after 5, 10 or 15 minutes of reading that day
+  // (Qaaidah, Bridge or Qur'an). Kept on the madrasah's record in SchoolTilaawah as learnMin; pupils' apps pick it up within about 10 minutes.
+  const LM = [[0, 'Always open', 'No reading needed first'], [5, 'After 5 min', 'of reading that day'], [10, 'After 10 min', 'of reading that day'], [15, 'After 15 min', 'of reading that day']];
+  function lmDraw(box, cur, msg) {
+    box.innerHTML = `<h3>🔓 Arabic and Islamic Studies in SchoolTilaawah</h3><p class="muted">When pupils can open the Arabic and Islamic Studies sections each day. Reading the Audio Qaaidah, the Bridge or the Qur'an counts. Teachers and Ex-Students can always open them.</p>
+      <div class="lmRow" role="radiogroup" aria-label="When Arabic and Islamic Studies open">${LM.map(([m, t, sub]) => `<button type="button" role="radio" aria-checked="${cur === m}" class="lmOpt${cur === m ? ' on' : ''}" data-lm="${m}"><b>${t}</b><small>${sub}</small></button>`).join('')}</div>
+      <p class="muted lmMsg">${msg || (cur == null ? 'Tap a choice to set it (you may be asked to sign in to SchoolTilaawah). Until it is changed, pupils need 15 minutes.' : `Now: <b>${esc(LM.find((x) => x[0] === cur)[1].toLowerCase())}</b>. Pupils' apps update within about 10 minutes.`)}</p>`;
+  }
+  async function lmIds(force) { const Sc = await findSchool(force); return [...new Set([Sc.id, ...Sc.classes.map((c) => c.sid)].filter(Boolean))]; }
+  async function lmLoad(box, force) {
+    try { const Sc = await findSchool(force); const v = Sc.learnMin == null ? 15 : +Sc.learnMin; lmDraw(box, [0, 5, 10, 15].includes(v) ? v : 15); }
+    catch (e) { lmDraw(box, null, esc(e.message)); }
+  }
+  async function lmSet(box, m) {
+    if (!S?.rt && !await signInBox()) return;
+    lmDraw(box, m, 'Saving…');
+    try {
+      const ids = await lmIds(true);
+      for (const id of ids) await fs('PATCH', `/schools/${id}`, { fields: { learnMin: { integerValue: String(m) } } }, '?updateMask.fieldPaths=learnMin');
+      SCH.at = 0; lmDraw(box, m, `Saved: <b>${esc(LM.find((x) => x[0] === m)[1].toLowerCase())}</b>. Pupils' apps update within about 10 minutes.`);
+    } catch (e) {
+      if (e.code === 403) { lmDraw(box, null, `<span class="neg">SchoolTilaawah did not allow this change. Publish the latest SchoolTilaawah Firestore rules (they let super admins change this setting), or sign in to SchoolTilaawah as the madrasah's owner.</span>`); return; }
+      if (await retry(e, () => lmSet(box, m))) return; lmDraw(box, null, `<span class="neg">${esc(e.message)}</span>`);
+    }
+  }
   function adminCard(el) {
+    el.innerHTML = '<div id="tlLm"></div><hr class="lmHr"><div id="tlLc"></div>';
+    const lmBox = el.querySelector('#tlLm'); lmDraw(lmBox, null); if (S?.rt) lmLoad(lmBox);
+    lmBox.onclick = (e) => { const b = e.target.closest('[data-lm]'); if (b) lmSet(lmBox, +b.dataset.lm); };
+    el = el.querySelector('#tlLc');
     const head = `<h3>🏆 SchoolTilaawah league classes</h3><p class="muted">Every class in the SchoolTilaawah league for ${esc(TL.school)}. Deleting a class removes it, its pupils, its QR code and its league from SchoolTilaawah for everyone. Your Fruitful Deeds classes and pupils are not changed.</p>`;
     el.innerHTML = head + `<div class="row"><button class="btn p" data-ta="show">Show the league classes</button></div>`;
     const show = async (force) => {
