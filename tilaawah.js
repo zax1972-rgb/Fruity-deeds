@@ -147,16 +147,16 @@
   }
 
   // ---------- the window ----------
-  async function signInBox(msg) {
+  async function signInBox(msg, why) {
     const r = await A().dialog(`<h2>📖 Reading in SchoolTilaawah</h2>
-      <p>Sign in with your <b>SchoolTilaawah teacher account</b> (your @noorulislam.org.uk email) to see how long each pupil has read in the app. Every hour earns ${PTS_HR} points once you approve it.</p>
+      <p>${why || `Sign in with your <b>SchoolTilaawah teacher account</b> (your @noorulislam.org.uk email) to see how long each pupil has read in the app. Every hour earns ${PTS_HR} points once you approve it.`}</p>
       ${msg ? `<p class="neg"><b>${esc(msg)}</b></p>` : ''}
       <label>Email<br><input name="em" type="email" autocomplete="username" value="${esc(S?.email || '')}" style="width:100%"></label><br><br>
       <label>Password<br><input name="pw" type="password" autocomplete="current-password" style="width:100%"></label>
       <div class="row" style="margin-top:14px"><button class="btn p" data-v="in">Sign in</button><button class="btn" data-v="x">Cancel</button></div>`);
     if (r.v !== 'in') return false;
     try { keep(await post(`${AUTH}/accounts:signInWithPassword?key=${TL.apiKey}`, { email: r.form.em.trim(), password: r.form.pw, returnSecureToken: true })); return true; }
-    catch (e) { return signInBox(e.message); }
+    catch (e) { return signInBox(e.message, why); }
   }
   // Arabic & Islamic Studies points earned in SchoolTilaawah since the last approval
   const quizOf = (st, tp) => tp ? Math.max(0, ((st.lq && st.lq.p) || 0) - ((tp.lqA || {})[st.src] || 0)) : 0;
@@ -464,6 +464,48 @@
       if (await retry(e, () => lmSet(box, m))) return; lmDraw(box, null, `<span class="neg">${esc(e.message)}</span>`);
     }
   }
+  // ---------- Admin (Ustaadh Ishaaq only): his own recordings in SchoolTilaawah, topic by topic ----------
+  // Counted by SchoolTilaawah's own recordings/progress.js; tapping a page opens the recorder there in a new tab.
+  const SITE = /\.github\.io$/.test(location.hostname) ? location.origin + '/tilaawah-web/' : 'https://zax1972-rgb.github.io/tilaawah-web/';
+  const OWN = '35209b923b4499c0320b19288d6b34ab1df14a526d4a98adde84f1dd2d9f0667', REC = { v: null, at: 0, err: '', open: '', busy: false };
+  const isOwn = async (m) => !!m && !!window.crypto?.subtle && [...new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(String(m).trim().toLowerCase())))].map((b) => b.toString(16).padStart(2, '0')).join('') === OWN;
+  async function recLoad() {
+    if (REC.busy) return; REC.busy = true; REC.err = ''; recDraw();
+    try {
+      if (!window.recProgress) await new Promise((ok, no) => { const s = document.createElement('script'); s.src = SITE + 'recordings/progress.js?v=2'; s.onload = ok; s.onerror = () => { s.remove(); no(new Error('check the internet and try again.')); }; document.head.appendChild(s); });
+      REC.v = await window.recProgress(async (p) => { try { return await fs('GET', p); } catch (e) { if (e.code === 404) return null; if (e.code === 403) { REC.err = 'The database did not let some of the recordings be counted, so the real number may be higher.'; return null; } throw e; } }, SITE);
+      REC.at = Date.now();
+    } catch (e) { REC.err = e.message === 'signin' ? '' : 'Could not count the recordings: ' + e.message; }
+    REC.busy = false; recDraw();
+  }
+  async function recDraw() {
+    const el = document.getElementById('tlRec'); if (!el || el.hidden) return; const own = await isOwn(S?.email), R = REC.v, n = (x) => x.toLocaleString();
+    const bar = (d, all) => `<span class="rcBar"><i style="width:${d ? Math.max(1.5, d / all * 100) : 0}%"${d >= all ? ' class="f"' : ''}></i></span>`, pc = (d, all) => d && d / all < .01 ? 'Under 1%' : Math.floor(d / all * 100) + '%';
+    let h = '<div class="row"><h3 class="grow" style="margin:0">🎙 My recordings <small class="muted">only you see this</small></h3>' + (S?.rt && own ? `<button class="btn sm" data-rc="re"${REC.busy ? ' disabled' : ''}>⟳ Update</button>` : '') + '</div>';
+    if (!S?.rt || !own) h += `<p>${S?.rt ? `This device is signed in to SchoolTilaawah as <b>${esc(S.email)}</b>. ` : ''}Sign in to SchoolTilaawah with your own school email to see your recordings and add to them.</p><button class="btn p" data-rc="in">Sign in to SchoolTilaawah</button>`;
+    else if (!R) h += REC.err ? `<p class="neg">${esc(REC.err)}</p>` : '<p class="muted">Counting your recordings…</p>';
+    else {
+      const all = R.reduce((a, t) => a + t.all, 0), done = R.reduce((a, t) => a + t.done, 0), t = R.find((x) => x.k === REC.open);
+      h += `<p style="margin:6px 0 0"><b class="rcPc">${pc(done, all)}</b> ${n(done)} of ${n(all)} sounds are in your voice</p>${REC.err ? `<p class="neg">${esc(REC.err)}</p>` : ''}${bar(done, all)}
+        <div class="rcT">${R.map((x) => `<button type="button" data-rt="${x.k}" aria-expanded="${x === t}" class="${x === t ? 'on' : ''}"><b>${esc(x.name)}</b><span>${n(x.done)} of ${n(x.all)}</span>${bar(x.done, x.all)}</button>`).join('')}</div>
+        ${t ? t.g.map((g) => `${g.h ? `<h4>${esc(g.h)}</h4>` : ''}<div class="rcP">${g.i.map((x) => `<a target="_blank" rel="opener" href="${esc(x.u)}" class="${x.d >= x.n ? 'f' : x.d ? 'h' : ''}"><span>${esc(x.t)}</span><b>${x.d >= x.n ? '✓ ' : ''}${x.d}/${x.n}</b></a>`).join('')}</div>`).join('') : '<p class="muted" style="margin:0">Tap a topic to see its pages, then tap a page to record it.</p>'}`;
+    }
+    el.innerHTML = h;
+  }
+  async function recCard(el) {
+    const app = A(); if (!app.isOwner && !await isOwn(app.me?.email) && !await isOwn(S?.email)) { el.remove(); return; }
+    if (!document.getElementById('rcCss')) { const c = document.createElement('style'); c.id = 'rcCss'; c.textContent = `.rcPc{font-size:26px;margin-right:6px}.rcBar{display:block;height:12px;border-radius:99px;background:#e9e0f5;overflow:hidden;margin:6px 0}.rcBar i{display:block;height:100%;border-radius:99px;background:var(--pink)}.rcBar i.f{background:var(--grn)}
+      .rcT{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:8px;margin:12px 0}.rcT button{font:inherit;color:inherit;text-align:left;background:var(--bg);border:2px solid var(--line);border-radius:14px;padding:10px 12px;cursor:pointer}.rcT button.on{border-color:var(--pink);background:#fff}.rcT b,.rcT button>span{display:block}
+      #tlRec h4{margin:14px 0 6px}.rcP{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,230px),1fr));gap:6px}.rcP a{display:flex;align-items:center;justify-content:space-between;gap:10px;min-height:44px;padding:8px 12px;border-radius:12px;background:var(--bg);border:1px solid var(--line);color:var(--ink);text-decoration:none;font-size:14.5px;line-height:1.25}.rcP a b{flex:none}.rcP a.h{background:#fdeef4;border-color:#efbfd2}.rcP a.f{background:#e6f5ec;border-color:#a9d8bb}`; document.head.appendChild(c); }
+    el.hidden = false;
+    el.onclick = async (e) => { const t = e.target.closest('[data-rt]'), b = e.target.closest('[data-rc]');
+      if (t) { REC.open = REC.open === t.dataset.rt ? '' : t.dataset.rt; recDraw(); }
+      else if (b && b.dataset.rc === 're') recLoad();
+      else if (b && await signInBox('', 'Sign in with <b>your own school email</b> (@noorulislam.org.uk) to see your recordings and add to them.')) { recDraw(); if (await isOwn(S?.email)) recLoad(); } };
+    recDraw(); if (S?.rt && await isOwn(S.email) && Date.now() - REC.at > 60000) recLoad();
+  }
+  // back from recording in the other tab: count again
+  addEventListener('focus', async () => { const el = document.getElementById('tlRec'); if (el && !el.hidden && REC.at && Date.now() - REC.at > 15000 && S?.rt && await isOwn(S.email)) recLoad(); });
   function adminCard(el) {
     el.innerHTML = '<div id="tlLm"></div><hr class="lmHr"><div id="tlLc"></div>';
     const lmBox = el.querySelector('#tlLm'); lmDraw(lmBox, null); if (S?.rt) lmLoad(lmBox);
@@ -646,5 +688,5 @@
     const d = obj(await fs('GET', `/schools/${c.sid}/classes/${c.id}`)); try { return d.rel ? JSON.parse(d.rel) : {}; } catch (e) { return {}; }
   }
   setInterval(button, 1500); addEventListener('load', () => setTimeout(button, 800));
-  window.TILAAWAH_READING = { learnRel, learnTopics: topics, learnAward, topicsBox, changed, psPush, psOf, open, classLeague, schoolLeague, adminCard, pruneLeague };
+  window.TILAAWAH_READING = { learnRel, learnTopics: topics, learnAward, topicsBox, changed, psPush, psOf, open, classLeague, schoolLeague, adminCard, recCard, pruneLeague };
 })();

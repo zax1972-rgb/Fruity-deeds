@@ -1,5 +1,5 @@
 /* Noor tracker offline cache. Bump V when the app files change. */
-const V = "fruitful-deeds-v46";
+const V = "fruitful-deeds-v47";
 const SHELL = ["./", "index.html", "app.js", "art.js", "data.js", "pdf.js", "qtimport.js", "config.js",
   "logo.png", "logo-white.png", "logo-banner.png", "bas-white.png", "icon.png", "icon-192.png", "icon-512.png",
   "manifest.webmanifest", "vendor/firebase-bundle.js", "vendor/jspdf.umd.min.js", "vendor/xlsx.full.min.js", "vendor/pdf.min.js", "vendor/pdf.worker.min.js",
@@ -8,7 +8,7 @@ self.addEventListener("install", e => { e.waitUntil(caches.open(V).then(c => c.a
 self.addEventListener("activate", e => { e.waitUntil(caches.keys().then(k => Promise.all(k.filter(x => x !== V && x.startsWith("fruitful-deeds-")).map(x => caches.delete(x)))).then(() => self.clients.claim())); });
 self.addEventListener("fetch", e => {
   const u = new URL(e.request.url);
-  if (e.request.method !== "GET" || u.origin !== location.origin) return; // Firebase traffic goes straight to the network
+  if (e.request.method !== "GET" || u.origin !== location.origin || !u.pathname.startsWith(new URL(self.registration.scope).pathname)) return; // Firebase traffic goes straight to the network
   e.respondWith(caches.open(V).then(async c => {
     const hit = await c.match(e.request, { ignoreSearch: true });
     const net = fetch(e.request).then(r => { if (r.ok) c.put(e.request, r.clone()); return r; }).catch(() => hit);

@@ -1730,6 +1730,7 @@ function renderAdmin() {
   const C = Object.values(A.classes).sort((a, b) => (a.name || "").localeCompare(b.name || "")), S = A.set, b = A.brand || {};
   const sw = (k, t) => `<label class="sw" style="display:flex;margin:4px 0"><input type="checkbox" data-set="${k}" ${S[k] !== false ? "checked" : ""}>${t}</label>`;
   $("#view").innerHTML = `<div class="bar"><h2 class="grow" style="margin:0">Admin</h2><span class="muted">Only admin teachers can see this page.</span></div>
+  ${window.TILAAWAH_READING?.recCard ? `<div class="card" id="tlRec" style="margin-bottom:14px" hidden></div>` : ""}
   <div class="grid2">${celebCard()}${instCard()}${A.isOwner && window.TILAAWAH_READING ? `<div class="card" id="tlAdm"></div>` : ""}
   <div class="card"><h3>Classes</h3><div class="row"><input type="text" id="ncls" placeholder="e.g. Year 3 Maryam" class="grow"><button class="btn p" id="addcls">＋ Add class</button></div>
    <p class="muted">The year group is read from the class name (Reception, Year 1 … Year 6). Every pupil in a new class starts on 30 points.</p>
@@ -1751,7 +1752,7 @@ function renderAdmin() {
    <div class="scroll"><table style="margin-top:8px"><thead><tr><th>Year</th><th>Half-term</th><th>Memorise up to</th><th>Qaaidah page</th><th></th></tr></thead><tbody>${(S.targets || []).map((t, i) => `<tr><td><select data-ty="${i}">${YEARN.map((y, j) => `<option value="${j}" ${+t.yr === j ? "selected" : ""}>${y}</option>`).join("")}</select></td><td><select data-th="${i}">${numOpts(6, t.ht)}</select></td><td><select data-tm="${i}"><option value="">—</option>${surahOpts(t.memo)}</select></td><td><input type="number" data-tq="${i}" value="${esc(t.qp || "")}" min="1" max="51" style="width:80px"></td><td><button class="btn sm r" data-tdel="${i}" aria-label="Delete">✕</button></td></tr>`).join("")}</tbody></table></div><button class="btn sm" id="tgadd">＋ Add target</button></div>
   <div class="card"><h3>Master export and restore</h3><p class="muted">Saves every class, pupil, result, point, comment, teacher, group and setting into one file.</p><label class="sw"><input type="checkbox" id="xcred">Include parent logins</label>
    <div class="row" style="margin-top:8px"><button class="btn p" id="xall">⬇ Master export</button><button class="btn" id="rall">⬆ Restore from file</button></div></div></div>`;
-  wireAdmin(C); wireCeleb(); wireInst(); { const c = $("#tlAdm"); if (c && window.TILAAWAH_READING?.adminCard) window.TILAAWAH_READING.adminCard(c); }
+  wireAdmin(C); wireCeleb(); wireInst(); { const r = $("#tlRec"); if (r) window.TILAAWAH_READING.recCard(r); const c = $("#tlAdm"); if (c && window.TILAAWAH_READING?.adminCard) window.TILAAWAH_READING.adminCard(c); }
 }
 async function newPupil(cid, first, last, email, yr) {
   const used = new Set(Object.values(A.P).filter(p => p.cid === cid).map(p => p.fruit));
