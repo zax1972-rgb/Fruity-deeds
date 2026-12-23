@@ -235,7 +235,7 @@ window.PDF = (() => {
         y = sec(y, "Time in SchoolTilaawah"); doc.setFontSize(8.3); doc.setTextColor(...INK);
         doc.setFont("helvetica", "bold"); doc.text("Altogether", 12, y + 3); doc.setFont("helvetica", "normal"); doc.text(parts.join("  ·  "), 46, y + 3); y += 10; }
       // ---- online Arabic and Islamic Studies: topics passed out of topics released
-      if ((p.slq || REL) && y < H - 40) { const S = p.slq || {}, PS = (p.slqt && p.slqt.ps) || null;
+      if ((p.slq || p.sdu || REL) && y < H - 40) { const S = p.slq || {}, PS = (p.slqt && p.slqt.ps) || null;
         y = sec(y, "Online Arabic & Islamic Studies"); doc.setFontSize(8.3); doc.setTextColor(...INK);
         const row = (lab, k) => { const o = S[k] || {}, rel = REL && Array.isArray(REL[k]) ? REL[k] : null;
           const passed = rel && PS ? rel.filter(id => PS.includes(id)).length : (o.n || 0);
@@ -243,7 +243,13 @@ window.PDF = (() => {
           const extra = o.t ? `  ·  average Topic Challenge score ${o.b || 0}%` : "";
           doc.setFont("helvetica", "bold"); doc.text(lab, 12, y + 3); doc.setFont("helvetica", "normal");
           doc.text(rel && !rel.length ? "No topics released yet" : (o.p || o.n || o.t || rel ? `${txt}  ·  ${o.p || 0} points${extra}` : "Not started yet"), 46, y + 3); y += 5; };
-        row("Arabic", "ar"); row("Islamic Studies", "is"); y += 5; }
+        row("Arabic", "ar"); row("Islamic Studies", "is");
+        // duaas passed by heart (three right recitations in a row) this academic year, 1 September to 31 August
+        if (p.sdu) { const now = new Date(), y0 = now.getMonth() >= 8 ? now.getFullYear() : now.getFullYear() - 1, from = Date.UTC(y0, 8, 1) / 864e5, to = Date.UTC(y0 + 1, 8, 1) / 864e5;
+          const n = Object.values(p.sdu).filter(d => d >= from && d < to).length;
+          doc.setFont("helvetica", "bold"); doc.text("Duaas", 12, y + 3); doc.setFont("helvetica", "normal");
+          doc.text(`${n} duaa${n === 1 ? "" : "s"} passed by heart in ${y0}-${String(y0 + 1).slice(2)}  ·  ${n * 3} points`, 46, y + 3); y += 5; }
+        y += 5; }
       // ---- comments
       if (y < H - 30) { y = sec(y, "Teacher comments"); doc.setFont("helvetica", "normal"); doc.setFontSize(8.5); doc.setTextColor(...INK);
         const cm = (p.cm || []).slice().reverse(); if (!cm.length) { doc.setTextColor(...GREY); doc.text("No comments yet.", 14, y); }

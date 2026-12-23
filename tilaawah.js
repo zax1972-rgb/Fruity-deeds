@@ -159,11 +159,13 @@
     catch (e) { return signInBox(e.message, why); }
   }
   // Arabic & Islamic Studies points earned in SchoolTilaawah since the last approval
-  const quizOf = (st, tp) => tp ? Math.max(0, ((st.lq && st.lq.p) || 0) - ((tp.lqA || {})[st.src] || 0)) : 0;
+  // + 3 points for every duaa passed by heart (lq.d: duaa → day passed)
+  const DUA_PTS = 3, duaN = (lq) => Object.keys((lq && lq.d) || {}).length, lqAll = (lq) => ((lq && lq.p) || 0) + DUA_PTS * duaN(lq);
+  const quizOf = (st, tp) => tp ? Math.max(0, lqAll(st.lq) - ((tp.lqA || {})[st.src] || 0)) : 0;
   async function approveQuiz(st, give) {
-    const app = A(), tp = st.tp; if (!tp) return 0; const now = (st.lq && st.lq.p) || 0;
+    const app = A(), tp = st.tp; if (!tp) return 0; const now = lqAll(st.lq);
     let a = 0; await app.mutate(tp.id, (d) => { d.lqA = d.lqA || {}; a = Math.max(0, now - (d.lqA[st.src] || 0)); d.lqA[st.src] = now;
-      if (give && a > 0) { d.log = d.log || []; const s2 = (st.lq && st.lq.s) || {}; d.log.push({ i: nid(), t: Date.now(), v: a, r: `Arabic & Islamic Studies in SchoolTilaawah (${a} right answer${a === 1 ? '' : 's'})`, e: '📚', k: 'ind', by: app.me?.name || 'Teacher' }); } });
+      if (give && a > 0) { d.log = d.log || []; const s2 = (st.lq && st.lq.s) || {}; d.log.push({ i: nid(), t: Date.now(), v: a, r: duaN(st.lq) ? `Arabic, Islamic Studies and duaas in SchoolTilaawah (+${a})` : `Arabic & Islamic Studies in SchoolTilaawah (${a} right answer${a === 1 ? '' : 's'})`, e: '📚', k: 'ind', by: app.me?.name || 'Teacher' }); } });
     tp.lqA = { ...(tp.lqA || {}), [st.src]: now }; return give ? a : 0;
   }
   async function open() {
@@ -183,7 +185,7 @@
       return vis.map((st) => {
         const i = sts.indexOf(st), m = pendingOf(st, st.tp), pts = Math.floor(m / MIN_PER_PT), sp = m ? splitOf(st, st.tp) : {}, q = quizOf(st, st.tp);
         return `<tr data-i="${i}"><td><b>${esc(st.name)}</b><br><span class="muted">${esc(st.cls)}</span></td>
-          <td>${m ? `<b>${hm(m)}</b>${splitTxt(sp)}` : '<span class="muted">nothing new</span>'}</td><td><b style="color:#1faa59">${pts ? '+' + pts : ''}</b></td><td>${q ? `<b style="color:#7b2fbe">+${q}</b><br><span class="muted">${(() => { const S2 = (st.lq && st.lq.s) || {}; return `🔤 ${(S2.ar || {}).p || 0} · 🕌 ${(S2.is || {}).p || 0} in all`; })()}</span>` : ''}</td>
+          <td>${m ? `<b>${hm(m)}</b>${splitTxt(sp)}` : '<span class="muted">nothing new</span>'}</td><td><b style="color:#1faa59">${pts ? '+' + pts : ''}</b></td><td>${q ? `<b style="color:#7b2fbe">+${q}</b><br><span class="muted">${(() => { const S2 = (st.lq && st.lq.s) || {}; return `🔤 ${(S2.ar || {}).p || 0} · 🕌 ${(S2.is || {}).p || 0}${duaN(st.lq) ? ` · 🤲 ${duaN(st.lq)} duaa${duaN(st.lq) === 1 ? '' : 's'}` : ''} in all`; })()}</span>` : ''}</td>
           <td><select data-l="${i}" style="max-width:190px">${opts(st)}</select>${st.tp && !st.linked ? '<br><span class="muted">matched by name</span>' : ''}</td>
           <td style="white-space:nowrap">${st.tp && (m || q) ? `<button class="btn sm p" data-ok="${i}"${pts || q ? '' : ' disabled title="Under 3 minutes: it waits for more reading"'}>Approve</button> <button class="btn sm r" data-no="${i}">Don't approve</button>` : ''}</td></tr>`;
       }).join('') || `<tr><td colspan="6" class="muted">No reading or quiz points waiting for approval.</td></tr>`;
@@ -635,9 +637,9 @@
     const sts = await readPupils(true), tps = (await app.db.collection('pupils').get()).docs.map((d) => ({ id: d.id, ...d.data() })); matchAll(sts, tps);
     for (const st of sts) {
       const tp = st.tp; if (!tp || (!st.lq && !st.tm)) continue;
-      const tmNew = st.tm ? JSON.stringify(st.tm) : null, lqNew = st.lq && st.lq.s ? JSON.stringify(st.lq.s) : null, tpNew = st.lq ? JSON.stringify({ bs: st.lq.bs || {}, ps: st.lq.ps || [] }) : null;
-      if ((!tmNew || JSON.stringify(tp.stt || null) === tmNew) && (!lqNew || JSON.stringify(tp.slq || null) === lqNew) && (!tpNew || JSON.stringify(tp.slqt || null) === tpNew)) continue;
-      await app.mutate(tp.id, (d) => { if (st.tm) d.stt = st.tm; if (st.lq && st.lq.s) d.slq = st.lq.s; if (tpNew) d.slqt = JSON.parse(tpNew); });   // points wait for a teacher's approval
+      const tmNew = st.tm ? JSON.stringify(st.tm) : null, lqNew = st.lq && st.lq.s ? JSON.stringify(st.lq.s) : null, tpNew = st.lq ? JSON.stringify({ bs: st.lq.bs || {}, ps: st.lq.ps || [] }) : null, duNew = st.lq && st.lq.d ? JSON.stringify(st.lq.d) : null;
+      if ((!tmNew || JSON.stringify(tp.stt || null) === tmNew) && (!lqNew || JSON.stringify(tp.slq || null) === lqNew) && (!tpNew || JSON.stringify(tp.slqt || null) === tpNew) && (!duNew || JSON.stringify(tp.sdu || null) === duNew)) continue;
+      await app.mutate(tp.id, (d) => { if (st.tm) d.stt = st.tm; if (st.lq && st.lq.s) d.slq = st.lq.s; if (tpNew) d.slqt = JSON.parse(tpNew); if (duNew) d.sdu = JSON.parse(duNew); });   // points wait for a teacher's approval
     }
   }
   // ---------- releasing Arabic / Islamic Studies topics to a class ----------
