@@ -522,13 +522,11 @@
     const since = Date.now() - 56 * DAY, weeks = (list) => Math.max(1, (Date.now() - new Date(list[0].d).getTime()) / (7 * DAY));
     // memorisation: lines a week (new verses only), walked on in the tracker's own order from where they've reached
     const prev = {}, mem = []; for (const x of T) if (x.ty === 'memo' && x.s && x.b) { const nv = Math.max(0, x.b - Math.max(prev[x.s] || 0, (x.a || 1) - 1)); prev[x.s] = Math.max(prev[x.s] || 0, x.b); if (new Date(x.d).getTime() >= since) mem.push({ d: x.d, l: nv * Nn.LINES[x.s - 1] / Nn.SURAH[x.s - 1][2] }); }
-    let mt = null, f = app.frontier(p);
-    { const lm = T.filter((x) => x.ty === 'memo' && x.s && x.b).pop(), mm = app.memMap(p);   // carry on from where they last memorised
-      if (lm) { let i = Nn.ORDER.indexOf(lm.s); while (i >= 0 && i < Nn.ORDER.length && (mm[Nn.ORDER[i]] || 0) >= Nn.SURAH[Nn.ORDER[i] - 1][2]) i++; if (i >= 0 && i < Nn.ORDER.length) f = { s: Nn.ORDER[i], v: mm[Nn.ORDER[i]] || 0 }; } }
+    let mt = null; const f = app.frontier(p), mk = app.memMap(p);   // carries on from the last memorisation test, as in the tracker
     if (f) { let L = mem.length ? mem.reduce((a, x) => a + x.l, 0) / weeks(mem) : (p.paceMode === 'day' ? (p.pace || 5) * 5 : p.pace || 5); const per = L;
       let s2 = f.s, v = f.v, i = Nn.ORDER.indexOf(s2);
       while (L > 0 && i < Nn.ORDER.length) { s2 = Nn.ORDER[i]; const tot = Nn.SURAH[s2 - 1][2], lpv = Nn.LINES[s2 - 1] / tot, need = (tot - v) * lpv;
-        if (L >= need) { L -= need; v = tot; if (L <= 0.01 || i === Nn.ORDER.length - 1) break; i++; v = 0; } else { v += Math.max(1, Math.floor(L / lpv)); L = 0; } }
+        if (L >= need) { L -= need; v = tot; if (L <= 0.01) break; do i++; while (i < Nn.ORDER.length && (mk[Nn.ORDER[i]] || 0) >= Nn.SURAH[Nn.ORDER[i] - 1][2]); if (i >= Nn.ORDER.length) break; v = mk[Nn.ORDER[i]] || 0; } else { v += Math.max(1, Math.floor(L / lpv)); L = 0; } }
       mt = [s2, Math.min(v, Nn.SURAH[s2 - 1][2]), Math.round(per * 10) / 10]; }
     // recitation: verses a week, on from the last recitation passed, in the mushaf's order
     const rec = T.filter((x) => x.ty === 'recit' && x.s && x.b); let rt = null;

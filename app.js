@@ -92,14 +92,23 @@ function memMap(p) {
 const versesKnown = p => sum(Object.values(memMap(p)));
 const qPct = p => versesKnown(p) / N.TOTAL_VERSES * 100;
 const linesKnown = m => sum(Object.entries(m).map(([s, v]) => N.LINES[s - 1] * v / N.SURAH[s - 1][2]));
-function frontier(p) { const m = memMap(p); for (const s of N.ORDER) { if ((m[s] || 0) < N.SURAH[s - 1][2]) return { s, v: m[s] || 0 }; } return null; }
+// where they carry on memorising: from their last memorisation test (the surah tested, or the next one not yet known if it is finished).
+// Earlier surahs with no result are only used when there is no test yet, or nothing is left after the last one.
+function frontier(p) {
+  const m = memMap(p), todo = s => (m[s] || 0) < N.SURAH[s - 1][2], at = s => ({ s, v: m[s] || 0 });
+  const pos = s => N.ORDER.indexOf(+s), lastOf = ok => (p.tests || []).reduce((l, t) => t.ty === "memo" && !t.ab && t.s && t.b && ok(+t.s) && (!l || t.d >= l.d) ? t : l, null);   // same date = the one saved last
+  const last = lastOf(() => true); if (!last) { const s = N.ORDER.find(todo); return s ? at(s) : null; }
+  if (todo(+last.s)) return at(+last.s);
+  const part = lastOf(s => todo(s) && pos(s) > pos(last.s));   // a finished surah was tested (revision): back to the one they are part-way through further on
+  const s = part ? +part.s : N.ORDER.slice(pos(last.s)).find(todo) || N.ORDER.find(todo); return s ? at(s) : null;
+}
 function target(p) {
   const f = frontier(p); if (!f) return null;
-  const pace = p.pace || 5, perWeek = p.paceMode === "day" ? pace * 5 : pace;
+  const pace = p.pace || 5, perWeek = p.paceMode === "day" ? pace * 5 : pace, m = memMap(p);
   let L = perWeek, s = f.s, v = f.v, i = N.ORDER.indexOf(s);
   while (L > 0 && i < N.ORDER.length) {
     s = N.ORDER[i]; const tot = N.SURAH[s - 1][2], lpv = N.LINES[s - 1] / tot, need = (tot - v) * lpv;
-    if (L >= need) { L -= need; v = tot; if (L <= 0.01 || i === N.ORDER.length - 1) break; i++; v = 0; } else { v += Math.max(1, Math.floor(L / lpv)); L = 0; }
+    if (L >= need) { L -= need; v = tot; if (L <= 0.01) break; do i++; while (i < N.ORDER.length && (m[N.ORDER[i]] || 0) >= N.SURAH[N.ORDER[i] - 1][2]); if (i >= N.ORDER.length) break; v = m[N.ORDER[i]] || 0; } else { v += Math.max(1, Math.floor(L / lpv)); L = 0; }
   }
   const remain = N.TOTAL_LINES - linesKnown(memMap(p)), weeks = Math.ceil(remain / perWeek);
   const finish = addDays(new Date(), Math.round(weeks * 7 * 52 / 39)); // allow for school holidays
