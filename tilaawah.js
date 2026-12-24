@@ -546,10 +546,10 @@
         (i ? document.getElementById('tlLgC') : btn).after(x); }
       x.hidden = false;
     });
-    // releasing duaas: its own button (opens the release box at Duaas)
+    // releasing lessons to a class: Arabic, Islamic Studies and Duaas
     let dz = document.getElementById('tlDu');
-    if (!dz) { dz = document.createElement('button'); dz.id = 'tlDu'; dz.type = 'button'; dz.className = 'tlb'; dz.innerHTML = '<span style="font-size:24px;line-height:1">🤲</span>';
-      dz.setAttribute('aria-label', 'Release duaas'); dz.dataset.tip = 'Release duaas to a class'; dz.onclick = () => topicsBox('du');
+    if (!dz) { dz = document.createElement('button'); dz.id = 'tlDu'; dz.type = 'button'; dz.className = 'tlb'; dz.innerHTML = '<span style="font-size:24px;line-height:1">📚</span>';
+      dz.setAttribute('aria-label', 'Release lessons to class'); dz.dataset.tip = 'Release lessons to class'; dz.onclick = () => topicsBox();
       document.getElementById('tlLgS').after(dz); }
     dz.hidden = false;
     // open SchoolTilaawah itself in its own window
@@ -670,10 +670,10 @@
     async function load() { try { const c = obj(await fs('GET', `/schools/${cur.sid}/classes/${cur.id}`)); rel = c.rel ? JSON.parse(c.rel) : {}; } catch (e) { rel = {}; } }
     async function draw() {
       box.innerHTML = `<div class="card" style="max-width:760px;width:100%;max-height:90vh;overflow:auto;background:#fff;border-radius:18px;padding:18px">
-        <div class="row" style="justify-content:space-between;align-items:center"><h3 style="margin:0">📚 Arabic, Islamic Studies and Duaas</h3><button class="btn sm" id="tpX">Close</button></div>
+        <div class="row" style="justify-content:space-between;align-items:center"><h3 style="margin:0">📚 Release lessons to class</h3><button class="btn sm" id="tpX">Close</button></div>
         <p class="muted">Tick the topics you have taught. Pupils of the class can open them in SchoolTilaawah (after 15 minutes of reading that day), earn points for right answers and pass each topic. Each class only sees its own year. <b>Duaas</b>: each class gets its own year's duaa book, and pupils see only their year's released duaas in the Duaas section. </p>
         <div class="row" style="gap:8px;flex-wrap:wrap"><select id="tpC">${cls.map((c) => `<option value="${c.id}" ${c === cur ? 'selected' : ''}>${c.name}</option>`).join('')}</select>
-          <button class="btn sm ${subj === 'ar' ? 'p' : ''}" data-s="ar">Arabic</button><button class="btn sm ${subj === 'is' ? 'p' : ''}" data-s="is">Islamic Studies</button><button class="btn sm ${subj === 'du' ? 'p' : ''}" data-s="du">🤲 Duaas</button></div>${subj === 'du' && !yearOf(cur.name) ? `<div class="row" style="gap:6px;flex-wrap:wrap;margin-top:8px" role="group" aria-label="Duaa book">${[1, 2, 3, 4, 5, 6].map((n) => `<button class="btn sm ${(dy || yearOf(cur.name) || 1) === n ? 'p' : ''}" data-dy="${n}">Year ${n} book</button>`).join('')}</div>` : ''}
+          <button class="btn sm ${subj === 'is' ? 'p' : ''}" data-s="is">🕌 Islamic Studies</button><button class="btn sm ${subj === 'ar' ? 'p' : ''}" data-s="ar">🔤 Arabic</button><button class="btn sm ${subj === 'du' ? 'p' : ''}" data-s="du">🤲 Duaas</button></div>${subj === 'du' && !yearOf(cur.name) ? `<div class="row" style="gap:6px;flex-wrap:wrap;margin-top:8px" role="group" aria-label="Duaa book">${[1, 2, 3, 4, 5, 6].map((n) => `<button class="btn sm ${(dy || yearOf(cur.name) || 1) === n ? 'p' : ''}" data-dy="${n}">Year ${n} book</button>`).join('')}</div>` : ''}
         <div id="tpL" style="margin-top:10px">Loading…</div></div>`;
       box.querySelector('#tpX').onclick = close; box.onclick = (e) => { if (e.target === box) close(); };
       box.querySelector('#tpC').onchange = async (e) => { cur = cls.find((c) => c.id === e.target.value); await load(); draw(); };
