@@ -548,7 +548,7 @@
     });
     // releasing lessons to a class: Arabic, Islamic Studies and Duaas
     let dz = document.getElementById('tlDu');
-    if (!dz) { dz = document.createElement('button'); dz.id = 'tlDu'; dz.type = 'button'; dz.className = 'tlb'; dz.innerHTML = '<span style="font-size:24px;line-height:1">📚</span>';
+    if (!dz) { dz = document.createElement('button'); dz.id = 'tlDu'; dz.type = 'button'; dz.className = 'tlb'; dz.innerHTML = '<svg viewBox="0 0 24 24"><path d="M5 3.5A2.5 2.5 0 0 1 7.5 1H20v18H7.5A2.5 2.5 0 0 0 5 21.5z" fill="#8e44ad"/><path d="M5 21.5A2.5 2.5 0 0 1 7.5 19H20v4H7.5A2.5 2.5 0 0 1 5 21.5z" fill="#fff3c4"/><path d="M5 3.5v18" stroke="#5e2b7e" stroke-width="1.2"/><rect x="9" y="5" width="8" height="2" rx="1" fill="#ffd54f"/><path d="M14 1h3.5v8l-1.75-1.4L14 9z" fill="#ef5a8f"/></svg>';
       dz.setAttribute('aria-label', 'Release lessons to class'); dz.dataset.tip = 'Release lessons to class'; dz.onclick = () => topicsBox();
       document.getElementById('tlLgS').after(dz); }
     dz.hidden = false;
