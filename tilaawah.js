@@ -160,12 +160,13 @@
   }
   // Arabic & Islamic Studies points earned in SchoolTilaawah since the last approval
   // + 3 points for every duaa passed by heart (lq.d: duaa → day passed)
-  const DUA_PTS = 3, duaN = (lq) => Object.keys((lq && lq.d) || {}).length, lqAll = (lq) => ((lq && lq.p) || 0) + DUA_PTS * duaN(lq);
+  // + 1 point for every 5 right answers in SchoolTilaawah's Qur'an games (lq.g.p: right answers ever)
+  const DUA_PTS = 3, GAME_PER = 5, duaN = (lq) => Object.keys((lq && lq.d) || {}).length, gameN = (lq) => Math.floor((((lq && lq.g) || {}).p || 0) / GAME_PER), lqAll = (lq) => ((lq && lq.p) || 0) + DUA_PTS * duaN(lq) + gameN(lq);
   const quizOf = (st, tp) => tp ? Math.max(0, lqAll(st.lq) - ((tp.lqA || {})[st.src] || 0)) : 0;
   async function approveQuiz(st, give) {
     const app = A(), tp = st.tp; if (!tp) return 0; const now = lqAll(st.lq);
     let a = 0; await app.mutate(tp.id, (d) => { d.lqA = d.lqA || {}; a = Math.max(0, now - (d.lqA[st.src] || 0)); d.lqA[st.src] = now;
-      if (give && a > 0) { d.log = d.log || []; const s2 = (st.lq && st.lq.s) || {}; d.log.push({ i: nid(), t: Date.now(), v: a, r: duaN(st.lq) ? `Arabic, Islamic Studies and duaas in SchoolTilaawah (+${a})` : `Arabic & Islamic Studies in SchoolTilaawah (${a} right answer${a === 1 ? '' : 's'})`, e: '📚', k: 'ind', by: app.me?.name || 'Teacher' }); } });
+      if (give && a > 0) { d.log = d.log || []; const s2 = (st.lq && st.lq.s) || {}; d.log.push({ i: nid(), t: Date.now(), v: a, r: gameN(st.lq) ? `Arabic, Islamic Studies, duaas and Qur'an games in SchoolTilaawah (+${a})` : duaN(st.lq) ? `Arabic, Islamic Studies and duaas in SchoolTilaawah (+${a})` : `Arabic & Islamic Studies in SchoolTilaawah (${a} right answer${a === 1 ? '' : 's'})`, e: '📚', k: 'ind', by: app.me?.name || 'Teacher' }); } });
     tp.lqA = { ...(tp.lqA || {}), [st.src]: now }; return give ? a : 0;
   }
   async function open() {
