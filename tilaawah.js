@@ -537,7 +537,7 @@
     const app = A(), b = document.getElementById('banner'); if (!b) return;
     let btn = document.getElementById('tlBtn');
     const show = !!(app?.me && !app.parent && app.db);
-    if (!show) { [btn, document.getElementById('tlLgC'), document.getElementById('tlLgS'), document.getElementById('tlOpen')].forEach((x) => { if (x) x.hidden = true; }); return; }
+    if (!show) { [btn, document.getElementById('tlLgC'), document.getElementById('tlLgS'), document.getElementById('tlDu'), document.getElementById('tlOpen')].forEach((x) => { if (x) x.hidden = true; }); return; }
     if (!btn) { btn = document.createElement('button'); btn.id = 'tlBtn'; btn.className = 'tlb'; btn.type = 'button'; btn.innerHTML = TLICON; btn.setAttribute('aria-label', 'Reading in SchoolTilaawah'); btn.dataset.tip = 'Approve points for reading in SchoolTilaawah'; btn.onclick = open; b.insertBefore(btn, document.getElementById('who')); }
     btn.hidden = false;
     [['tlLgC', 'cls', 'SchoolTilaawah league for this class', () => classLeague()], ['tlLgS', 'sch', 'SchoolTilaawah league for the whole madrasah: every class', () => schoolLeague()]].forEach(([id, ic, tip, go], i) => {
@@ -546,12 +546,18 @@
         (i ? document.getElementById('tlLgC') : btn).after(x); }
       x.hidden = false;
     });
+    // releasing duaas: its own button (opens the release box at Duaas)
+    let dz = document.getElementById('tlDu');
+    if (!dz) { dz = document.createElement('button'); dz.id = 'tlDu'; dz.type = 'button'; dz.className = 'tlb'; dz.innerHTML = '<span style="font-size:24px;line-height:1">🤲</span>';
+      dz.setAttribute('aria-label', 'Release duaas'); dz.dataset.tip = 'Release duaas to a class'; dz.onclick = () => topicsBox('du');
+      document.getElementById('tlLgS').after(dz); }
+    dz.hidden = false;
     // open SchoolTilaawah itself in its own window
     let w = document.getElementById('tlOpen');
     if (!w) { w = document.createElement('button'); w.id = 'tlOpen'; w.type = 'button'; w.className = 'tlb'; w.innerHTML = '<img src="st-icon.png" alt="" style="width:30px;height:30px;border-radius:7px">';
       w.setAttribute('aria-label', 'Open SchoolTilaawah'); w.dataset.tip = 'Open SchoolTilaawah in a new window';
       w.onclick = () => { const f = window.open('https://zax1972-rgb.github.io/tilaawah-web/', 'schooltilaawah', 'popup,width=' + Math.min(1280, screen.availWidth) + ',height=' + Math.min(860, screen.availHeight)); if (f) f.focus(); };
-      document.getElementById('tlLgS').after(w); }
+      dz.after(w); }
     w.hidden = false;
   }
   // ---------- passes → SchoolTilaawah ----------
@@ -653,11 +659,11 @@
   const LEARN = 'https://zax1972-rgb.github.io/tilaawah-web/learn/', TOPICS = {};
   const yearOf = (n) => { const m = /(?:year|yr|y)\s*(\d)/i.exec(n || ''); return m ? +m[1] : 0; };
   async function topics(subj) { if (!TOPICS[subj] || Date.now() - (TOPICS[subj + 'At'] || 0) > 60000) { TOPICS[subj + 'At'] = Date.now(); TOPICS[subj] = null; } if (!TOPICS[subj]) TOPICS[subj] = await (await fetch((subj === 'du' ? LEARN.replace(/learn\/$/, 'duaas/duaas.json') : LEARN + (subj === 'is' ? 'islamic.json' : 'arabic.json')) + '?v=' + Date.now())).json(); return TOPICS[subj]; }
-  async function topicsBox() {
+  async function topicsBox(subj0) {
     const app = A(); let sch; try { sch = await findSchool(); } catch (e) { app.toast(e.message, 5000); return; }
     const cls = sch.classes.filter((c) => !/^\s*ex[\s-]*(students?|pupils?)\b/i.test(c.name || ''));
     if (!cls.length) { app.toast('No SchoolTilaawah classes were found.', 6000); return; }
-    let cur = cls[0], subj = 'ar', rel = {}, dy = 0;
+    let cur = cls[0], subj = subj0 || 'ar', rel = {}, dy = 0;
     const box = document.createElement('div'); box.className = 'modal-bg'; box.style.cssText = 'position:fixed;inset:0;z-index:10050;background:#0007;display:flex;align-items:center;justify-content:center;padding:12px';
     document.body.appendChild(box);
     const close = () => box.remove();
@@ -665,15 +671,16 @@
     async function draw() {
       box.innerHTML = `<div class="card" style="max-width:760px;width:100%;max-height:90vh;overflow:auto;background:#fff;border-radius:18px;padding:18px">
         <div class="row" style="justify-content:space-between;align-items:center"><h3 style="margin:0">📚 Arabic, Islamic Studies and Duaas</h3><button class="btn sm" id="tpX">Close</button></div>
-        <p class="muted">Tick the topics you have taught. Pupils of the class can open them in SchoolTilaawah (after 15 minutes of reading that day), earn points for right answers and pass each topic. Each class only sees its own year. <b>Duaas</b> can come from any year, and pupils can open them at any time from the Duaas button on the menu.</p>
+        <p class="muted">Tick the topics you have taught. Pupils of the class can open them in SchoolTilaawah (after 15 minutes of reading that day), earn points for right answers and pass each topic. Each class only sees its own year. <b>Duaas</b>: each class gets its own year's duaa book, and pupils see only their year's released duaas in the Duaas section. </p>
         <div class="row" style="gap:8px;flex-wrap:wrap"><select id="tpC">${cls.map((c) => `<option value="${c.id}" ${c === cur ? 'selected' : ''}>${c.name}</option>`).join('')}</select>
-          <button class="btn sm ${subj === 'ar' ? 'p' : ''}" data-s="ar">Arabic</button><button class="btn sm ${subj === 'is' ? 'p' : ''}" data-s="is">Islamic Studies</button><button class="btn sm ${subj === 'du' ? 'p' : ''}" data-s="du">🤲 Duaas</button></div>${subj === 'du' ? `<div class="row" style="gap:6px;flex-wrap:wrap;margin-top:8px" role="group" aria-label="Duaa book">${[1, 2, 3, 4, 5, 6].map((n) => `<button class="btn sm ${(dy || yearOf(cur.name) || 1) === n ? 'p' : ''}" data-dy="${n}">Year ${n} book</button>`).join('')}</div>` : ''}
+          <button class="btn sm ${subj === 'ar' ? 'p' : ''}" data-s="ar">Arabic</button><button class="btn sm ${subj === 'is' ? 'p' : ''}" data-s="is">Islamic Studies</button><button class="btn sm ${subj === 'du' ? 'p' : ''}" data-s="du">🤲 Duaas</button></div>${subj === 'du' && !yearOf(cur.name) ? `<div class="row" style="gap:6px;flex-wrap:wrap;margin-top:8px" role="group" aria-label="Duaa book">${[1, 2, 3, 4, 5, 6].map((n) => `<button class="btn sm ${(dy || yearOf(cur.name) || 1) === n ? 'p' : ''}" data-dy="${n}">Year ${n} book</button>`).join('')}</div>` : ''}
         <div id="tpL" style="margin-top:10px">Loading…</div></div>`;
       box.querySelector('#tpX').onclick = close; box.onclick = (e) => { if (e.target === box) close(); };
       box.querySelector('#tpC').onchange = async (e) => { cur = cls.find((c) => c.id === e.target.value); await load(); draw(); };
       box.querySelectorAll('[data-dy]').forEach((b) => b.onclick = () => { dy = +b.dataset.dy; draw(); }); box.querySelectorAll('[data-s]').forEach((b) => b.onclick = () => { subj = b.dataset.s; draw(); });
       let all = []; try { all = await topics(subj); } catch (e) { box.querySelector('#tpL').textContent = 'Could not load the topics.'; return; }
-      const y = subj === 'du' ? dy || yearOf(cur.name) || 1 : yearOf(cur.name), mine = all.filter((t) => t.year === y), on = new Set(rel[subj] || []);
+      const y = subj === 'du' ? yearOf(cur.name) || dy || 1 : yearOf(cur.name),   // duaas: a class with a year number gets its own year's book only
+      mine = all.filter((t) => t.year === y), on = new Set(rel[subj] || []);
       const L = box.querySelector('#tpL');
       if (!mine.length) { L.innerHTML = y ? `<p class="muted">No ${subj === 'is' ? 'Islamic Studies' : 'Arabic'} topics for Year ${y} yet.</p>` : `<p class="muted">This class has no year number in its name (e.g. "Year 3"), so it has no topics here. Duaas can still be released to it.</p>`; return; }
       L.innerHTML = `<div class="row" style="gap:8px;margin-bottom:6px"><button class="btn sm" id="tpAll">Tick all</button><button class="btn sm" id="tpNone">Untick all</button><span class="muted" id="tpN"></span></div>
