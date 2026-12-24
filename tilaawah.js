@@ -537,7 +537,7 @@
     const app = A(), b = document.getElementById('banner'); if (!b) return;
     let btn = document.getElementById('tlBtn');
     const show = !!(app?.me && !app.parent && app.db);
-    if (!show) { [btn, document.getElementById('tlLgC'), document.getElementById('tlLgS')].forEach((x) => { if (x) x.hidden = true; }); return; }
+    if (!show) { [btn, document.getElementById('tlLgC'), document.getElementById('tlLgS'), document.getElementById('tlOpen')].forEach((x) => { if (x) x.hidden = true; }); return; }
     if (!btn) { btn = document.createElement('button'); btn.id = 'tlBtn'; btn.className = 'tlb'; btn.type = 'button'; btn.innerHTML = TLICON; btn.setAttribute('aria-label', 'Reading in SchoolTilaawah'); btn.dataset.tip = 'Approve points for reading in SchoolTilaawah'; btn.onclick = open; b.insertBefore(btn, document.getElementById('who')); }
     btn.hidden = false;
     [['tlLgC', 'cls', 'SchoolTilaawah league for this class', () => classLeague()], ['tlLgS', 'sch', 'SchoolTilaawah league for the whole madrasah: every class', () => schoolLeague()]].forEach(([id, ic, tip, go], i) => {
@@ -546,6 +546,13 @@
         (i ? document.getElementById('tlLgC') : btn).after(x); }
       x.hidden = false;
     });
+    // open SchoolTilaawah itself in its own window
+    let w = document.getElementById('tlOpen');
+    if (!w) { w = document.createElement('button'); w.id = 'tlOpen'; w.type = 'button'; w.className = 'tlb'; w.innerHTML = '<img src="st-icon.png" alt="" style="width:30px;height:30px;border-radius:7px">';
+      w.setAttribute('aria-label', 'Open SchoolTilaawah'); w.dataset.tip = 'Open SchoolTilaawah in a new window';
+      w.onclick = () => { const f = window.open('https://zax1972-rgb.github.io/tilaawah-web/', 'schooltilaawah', 'popup,width=' + Math.min(1280, screen.availWidth) + ',height=' + Math.min(860, screen.availHeight)); if (f) f.focus(); };
+      document.getElementById('tlLgS').after(w); }
+    w.hidden = false;
   }
   // ---------- passes → SchoolTilaawah ----------
   // Each pupil's passed tests (memorisation, recitation, Qaaidah, Bridge) are copied onto their SchoolTilaawah record
