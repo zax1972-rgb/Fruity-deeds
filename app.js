@@ -487,13 +487,48 @@ async function boot() {
     const ib = $("#inst"); ib.hidden = false; ib.textContent = "👤 " + (A.me.name.split(" ")[0] || "Account"); ib.dataset.tip = "Account: change password or sign out"; ib.onclick = accountMenu;
     subscribeBrand();
     if (role.role === "parent") { $("#who").textContent = ""; A.parent = true; buildNav(); return showParent(); }
-    A.parent = false; buildNav(); whoAmI(); listen();
+    A.parent = false; buildNav(); whoAmI(); listen(); logOn(role.role);
   });
   window.addEventListener("hashchange", () => { const h = location.hash.slice(1); if (!A.parent && nav.some(n => n.k === h)) go(h); });
 }
 async function loadDefaultLogos() {
   const toData = async f => { try { const b = await (await fetch(f)).blob(); return await new Promise(r => { const fr = new FileReader(); fr.onload = () => r(fr.result); fr.readAsDataURL(b); }); } catch (e) { return null; } };
   A.defLogoW = await toData("logo-banner.png"); try { A.defStamp = await toData("stamp.png"); } catch (e) { } A.defLogo = await toData("logo.png");
+}
+// ---- teacher log-on log: one small record per staff login in cfg/login-<uid>, last 40 visits kept
+function deviceName() {
+  const u = navigator.userAgent || "";
+  if (window.noorSaveNative) return "Android app"; if (/Electron/i.test(u)) return /Windows/i.test(u) ? "Windows app" : "Linux app";
+  if (location.protocol === "file:") return "Offline file"; const kind = /iPad|Macintosh.*Mobile|Tablet|SM-X|SM-T/i.test(u) || (/Macintosh/i.test(u) && navigator.maxTouchPoints > 1) ? "tablet" : /Mobile|iPhone|Android/i.test(u) ? "phone" : "computer";
+  const os = /iPhone|iPad/i.test(u) || (/Macintosh/i.test(u) && navigator.maxTouchPoints > 1) ? "iPad/iPhone" : /Android/i.test(u) ? "Android" : /Windows/i.test(u) ? "Windows" : /CrOS/i.test(u) ? "Chromebook" : /Mac/i.test(u) ? "Mac" : /Linux/i.test(u) ? "Linux" : "";
+  return `Website · ${os ? os + " " : ""}${kind}`; }
+async function logOn(role) {
+  if (!A.me || !["owner", "admin", "teacher"].includes(role)) return;
+  const ref = A.db.doc("cfg/login-" + A.me.id), now = Date.now(), dev = deviceName();
+  try { const g = await ref.get(), o = g.exists ? g.data() : {}, h = Array.isArray(o.h) ? o.h.slice() : [];
+    const last = h[h.length - 1];
+    if (last && now - last.t < 30 * 60e3 && last.d === dev) last.u = now; else h.push({ t: now, d: dev });
+    await ref.set({ uid: A.me.id, name: A.me.name || "", email: A.me.email || "", role, last: now, n: (o.n || 0) + (last && last.u === now ? 0 : 1), h: h.slice(-40) });
+  } catch (e) { }
+}
+const agoTxt = (t) => { const m = Math.round((Date.now() - t) / 60e3); if (m < 2) return "just now"; if (m < 60) return `${m} min ago`; const h = Math.round(m / 60); if (h < 24) return `${h} hour${h === 1 ? "" : "s"} ago`; const d = Math.round(h / 24); return d < 14 ? `${d} day${d === 1 ? "" : "s"} ago` : new Date(t).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" }); };
+const whenTxt = (t) => new Date(t).toLocaleString("en-GB", { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
+async function fillLogons() {
+  const box = $("#logons"); if (!box) return;
+  const staff = (A.teachers || []).filter(t => ["owner", "admin", "teacher"].includes(t.role));
+  const recs = await Promise.all(staff.map(async t => { try { const g = await A.db.doc("cfg/login-" + t.uid).get(); return { t, r: g.exists ? g.data() : null }; } catch (e) { return { t, r: null }; } }));
+  if (!$("#logons")) return;
+  recs.sort((a, b) => ((b.r && b.r.last) || 0) - ((a.r && a.r.last) || 0) || (a.t.name || "").localeCompare(b.t.name || ""));
+  const wk = Date.now() - 7 * 864e5, roleTxt = { owner: "owner", admin: "admin", teacher: "teacher" };
+  const all = []; recs.forEach(({ t, r }) => (r && r.h || []).forEach(x => all.push({ ...x, nm: t.name || r.name || t.email })));
+  all.sort((a, b) => b.t - a.t);
+  box.innerHTML = `<h3>🕒 Teacher log-ins</h3><p class="muted">Who has opened Fruitful Deeds, newest first. A visit is counted each time they open it (reopening within half an hour on the same device counts once). Recorded from 24 December 2026.</p>
+   <table class="logt"><thead><tr><th>Teacher</th><th>Last opened</th><th>Visits this week</th><th>Device</th></tr></thead><tbody>${recs.map(({ t, r }) => `<tr><td><b>${esc(t.name || t.email || "")}</b> <span class="muted">${roleTxt[t.role] || ""}</span></td>
+    ${r && r.last ? `<td title="${esc(whenTxt(r.last))}">${esc(agoTxt(r.last))}</td><td>${(r.h || []).filter(x => x.t >= wk).length}</td><td class="muted">${esc((r.h || []).slice(-1)[0]?.d || "")}</td>` : `<td class="neg" colspan="3">Not logged on yet</td>`}</tr>`).join("")}</tbody></table>
+   <details style="margin-top:8px"><summary><b>Full log</b> (${all.length} visit${all.length === 1 ? "" : "s"})</summary>
+    <table class="logt" style="margin-top:6px"><tbody>${all.slice(0, 200).map(x => `<tr><td>${esc(whenTxt(x.t))}</td><td><b>${esc(x.nm)}</b></td><td class="muted">${esc(x.d || "")}</td></tr>`).join("") || `<tr><td class="muted">No log-ins recorded yet.</td></tr>`}</tbody></table></details>
+   <button class="btn sm" id="logref" style="margin-top:8px">↻ Refresh</button>`;
+  $("#logref").onclick = () => { box.innerHTML = `<h3>🕒 Teacher log-ins</h3><p class="muted">Loading…</p>`; fillLogons(); };
 }
 function subscribeBrand() {
   A.db.doc("pub/brand").onSnapshot(s => { A.brand = s.exists ? s.data() : {}; paintBrand(); }, () => { });
@@ -1740,6 +1775,7 @@ function renderAdmin() {
    <div class="row"><input type="text" id="tn" placeholder="Name" class="grow"><input type="email" id="te" placeholder="Email" class="grow"><button class="btn p" id="tadd">＋ Add</button></div>
    <table style="margin-top:8px"><tbody>${A.teachers.filter(t => t.role === "teacher" || t.role === "admin").sort((a, b) => (a.role === "admin" ? 0 : 1) - (b.role === "admin" ? 0 : 1) || (a.name || "").localeCompare(b.name || "")).map(t => `<tr><td><b>${esc(t.name)}</b> ${t.role === "admin" ? `<span class="chip" style="background:#fff3c4;color:#7a5200">👑 Admin</span>` : ""}<br><span class="muted">${esc(t.email)}</span></td><td style="text-align:right;white-space:nowrap">${t.uid === A.me.id ? `<span class="muted">You</span>` : `<button class="btn sm" data-ta="${esc(t.uid)}">${t.role === "admin" ? "Make ordinary teacher" : "👑 Make admin"}</button> <button class="btn sm r" data-td="${esc(t.uid)}">Remove</button>`}</td></tr>`).join("") || `<tr><td class="muted">No teachers added yet.</td></tr>`}</tbody></table>
    <h3 style="margin-top:14px">Branding</h3><div class="row"><button class="btn sm" id="blogo">⬆ School logo</button><button class="btn sm" id="bbas">⬆ Basmalah calligraphy</button></div><p class="muted">The logo and calligraphy are turned white for the banner with the white box removed. ${b.logo ? "Logo uploaded ✓" : ""} ${b.bas ? "Basmalah uploaded ✓" : ""}</p></div>
+  <div class="card" id="logons"><h3>🕒 Teacher log-ins</h3><p class="muted">Loading…</p></div>
   <div class="card"><h3>Parents</h3><p class="muted">Each parent gets a login that shows only their own child. Parents use the web version of the tracker in any browser (see the setup guide for putting it online).</p>
    <label class="f">Web address of the parents' web version<input type="text" id="appurl" value="${esc(b.appUrl || "")}" placeholder="https://your-school-tracker.netlify.app"></label>
    <div class="row" style="margin-top:8px"><button class="btn p" id="mkcred">🔑 Create missing parent passwords</button><button class="btn o" id="mail">✉ Email every parent</button><button class="btn" id="pvall">↻ Update parent views</button></div></div>
@@ -1752,7 +1788,7 @@ function renderAdmin() {
    <div class="scroll"><table style="margin-top:8px"><thead><tr><th>Year</th><th>Half-term</th><th>Memorise up to</th><th>Qaaidah page</th><th></th></tr></thead><tbody>${(S.targets || []).map((t, i) => `<tr><td><select data-ty="${i}">${YEARN.map((y, j) => `<option value="${j}" ${+t.yr === j ? "selected" : ""}>${y}</option>`).join("")}</select></td><td><select data-th="${i}">${numOpts(6, t.ht)}</select></td><td><select data-tm="${i}"><option value="">—</option>${surahOpts(t.memo)}</select></td><td><input type="number" data-tq="${i}" value="${esc(t.qp || "")}" min="1" max="51" style="width:80px"></td><td><button class="btn sm r" data-tdel="${i}" aria-label="Delete">✕</button></td></tr>`).join("")}</tbody></table></div><button class="btn sm" id="tgadd">＋ Add target</button></div>
   <div class="card"><h3>Master export and restore</h3><p class="muted">Saves every class, pupil, result, point, comment, teacher, group and setting into one file.</p><label class="sw"><input type="checkbox" id="xcred">Include parent logins</label>
    <div class="row" style="margin-top:8px"><button class="btn p" id="xall">⬇ Master export</button><button class="btn" id="rall">⬆ Restore from file</button></div></div></div>`;
-  wireAdmin(C); wireCeleb(); wireInst(); { const r = $("#tlRec"); if (r) window.TILAAWAH_READING.recCard(r); const c = $("#tlAdm"); if (c && window.TILAAWAH_READING?.adminCard) window.TILAAWAH_READING.adminCard(c); }
+  wireAdmin(C); wireCeleb(); wireInst(); fillLogons(); { const r = $("#tlRec"); if (r) window.TILAAWAH_READING.recCard(r); const c = $("#tlAdm"); if (c && window.TILAAWAH_READING?.adminCard) window.TILAAWAH_READING.adminCard(c); }
 }
 async function newPupil(cid, first, last, email, yr) {
   const used = new Set(Object.values(A.P).filter(p => p.cid === cid).map(p => p.fruit));
