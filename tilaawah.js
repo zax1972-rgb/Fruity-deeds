@@ -653,9 +653,9 @@
     const sts = await readPupils(true), tps = (await app.db.collection('pupils').get()).docs.map((d) => ({ id: d.id, ...d.data() })); matchAll(sts, tps);
     for (const st of sts) {
       const tp = st.tp; if (!tp || (!st.lq && !st.tm)) continue;
-      const tmNew = st.tm ? JSON.stringify(st.tm) : null, lqNew = st.lq && st.lq.s ? JSON.stringify(st.lq.s) : null, tpNew = st.lq ? JSON.stringify({ bs: st.lq.bs || {}, ps: st.lq.ps || [] }) : null, duNew = st.lq && st.lq.d ? JSON.stringify(st.lq.d) : null;
-      if ((!tmNew || JSON.stringify(tp.stt || null) === tmNew) && (!lqNew || JSON.stringify(tp.slq || null) === lqNew) && (!tpNew || JSON.stringify(tp.slqt || null) === tpNew) && (!duNew || JSON.stringify(tp.sdu || null) === duNew)) continue;
-      await app.mutate(tp.id, (d) => { if (st.tm) d.stt = st.tm; if (st.lq && st.lq.s) d.slq = st.lq.s; if (tpNew) d.slqt = JSON.parse(tpNew); if (duNew) d.sdu = JSON.parse(duNew); });   // points wait for a teacher's approval
+      const tmNew = st.tm ? JSON.stringify(st.tm) : null, lqNew = st.lq && st.lq.s ? JSON.stringify(st.lq.s) : null, tpNew = st.lq ? JSON.stringify({ bs: st.lq.bs || {}, ps: st.lq.ps || [] }) : null, duNew = st.lq && st.lq.d ? JSON.stringify(st.lq.d) : null, tjNew = st.lq && st.lq.j && Object.keys(st.lq.j).length ? JSON.stringify(st.lq.j) : null;
+      if ((!tmNew || JSON.stringify(tp.stt || null) === tmNew) && (!lqNew || JSON.stringify(tp.slq || null) === lqNew) && (!tpNew || JSON.stringify(tp.slqt || null) === tpNew) && (!duNew || JSON.stringify(tp.sdu || null) === duNew) && (!tjNew || JSON.stringify(tp.stj || null) === tjNew)) continue;
+      await app.mutate(tp.id, (d) => { if (st.tm) d.stt = st.tm; if (st.lq && st.lq.s) d.slq = st.lq.s; if (tpNew) d.slqt = JSON.parse(tpNew); if (duNew) d.sdu = JSON.parse(duNew); if (tjNew) d.stj = JSON.parse(tjNew); });   // points wait for a teacher's approval
     }
   }
   // ---------- releasing Arabic / Islamic Studies topics to a class ----------
