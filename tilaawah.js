@@ -160,14 +160,16 @@
   }
   // Arabic & Islamic Studies points earned in SchoolTilaawah since the last approval
   // + 3 points for every duaa passed by heart (lq.d: duaa → day passed)
-  // + 1 point for every 5 right answers in SchoolTilaawah's Qur'an games (lq.g.p: right answers ever)
-  const DUA_PTS = 3, GAME_PER = 5, duaN = (lq) => Object.keys((lq && lq.d) || {}).length, gameN = (lq) => Math.floor((((lq && lq.g) || {}).p || 0) / GAME_PER), lqAll = (lq) => ((lq && lq.p) || 0) + DUA_PTS * duaN(lq) + gameN(lq);
-  const quizOf = (st, tp) => tp ? Math.max(0, lqAll(st.lq) - ((tp.lqA || {})[st.src] || 0)) : 0;
+  // The games (Quraan Quizzes and the fruit games) give no Fruitful Deeds points – their scores stay in the SchoolTilaawah league only.
+  const DUA_PTS = 3, GAME_PER = 5, duaN = (lq) => Object.keys((lq && lq.d) || {}).length, gameN = (lq) => Math.floor((((lq && lq.g) || {}).p || 0) / GAME_PER), lqAll = (lq) => ((lq && lq.p) || 0) + DUA_PTS * duaN(lq);
+  // approvals made before this change counted the Qur'an games in the total, so take them off that saved total once
+  const baseOf = (tp, st) => { const b = (tp.lqA || {})[st.src] || 0; return (tp.lqV || {})[st.src] ? b : Math.max(0, b - gameN(st.lq)); };
+  const quizOf = (st, tp) => tp ? Math.max(0, lqAll(st.lq) - baseOf(tp, st)) : 0;
   async function approveQuiz(st, give) {
     const app = A(), tp = st.tp; if (!tp) return 0; const now = lqAll(st.lq);
-    let a = 0; await app.mutate(tp.id, (d) => { d.lqA = d.lqA || {}; a = Math.max(0, now - (d.lqA[st.src] || 0)); d.lqA[st.src] = now;
-      if (give && a > 0) { d.log = d.log || []; const s2 = (st.lq && st.lq.s) || {}; d.log.push({ i: nid(), t: Date.now(), v: a, r: gameN(st.lq) ? `Arabic, Islamic Studies, duaas and Qur'an games in SchoolTilaawah (+${a})` : duaN(st.lq) ? `Arabic, Islamic Studies and duaas in SchoolTilaawah (+${a})` : `Arabic & Islamic Studies in SchoolTilaawah (${a} right answer${a === 1 ? '' : 's'})`, e: '📚', k: 'ind', by: app.me?.name || 'Teacher' }); } });
-    tp.lqA = { ...(tp.lqA || {}), [st.src]: now }; return give ? a : 0;
+    let a = 0; await app.mutate(tp.id, (d) => { d.lqA = d.lqA || {}; d.lqV = d.lqV || {}; a = Math.max(0, now - baseOf(d, st)); d.lqA[st.src] = now; d.lqV[st.src] = 1;
+      if (give && a > 0) { d.log = d.log || []; const s2 = (st.lq && st.lq.s) || {}; d.log.push({ i: nid(), t: Date.now(), v: a, r: duaN(st.lq) ? `Arabic, Islamic Studies and duaas in SchoolTilaawah (+${a})` : `Arabic & Islamic Studies in SchoolTilaawah (${a} right answer${a === 1 ? '' : 's'})`, e: '📚', k: 'ind', by: app.me?.name || 'Teacher' }); } });
+    tp.lqA = { ...(tp.lqA || {}), [st.src]: now }; tp.lqV = { ...(tp.lqV || {}), [st.src]: 1 }; return give ? a : 0;
   }
   async function open() {
     const app = A(); if (!app?.db) return;
