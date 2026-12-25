@@ -1240,7 +1240,8 @@ function trackerBody(p) {
   const testLine = t => `${TYN[t.ty]}${t.s ? ` · ${esc(N.SURAH[t.s - 1][0])} ${t.a || 1}–${t.b || ""}` : ""}${t.ty === "qaidah" && t.pg ? ` · page ${t.pg}${t.bx ? " box " + t.bx : ""}` : ""}${t.lv ? " · " + esc(t.lv) : ""}`;
   return `<div class="card" style="margin-bottom:14px"><div class="row"><div style="width:84px">${R.fruit(p.fruit)}</div><div class="grow"><h2 style="margin:0">${esc(nm(p))}</h2><div class="muted">${YEARN[y]} · ${esc(cls()?.name || "")} · <b class="${v < 0 ? "neg" : ""}">${v} points</b> · grades out of ${mx}</div>
    <div class="prog" style="margin-top:6px" title="Qur'an memorised"><i style="width:${Math.min(100, qPct(p)).toFixed(2)}%"></i></div><div class="muted">${qPct(p).toFixed(1)}% of the Qur'an memorised (${versesKnown(p)} of ${N.TOTAL_VERSES} verses)</div></div>
-   <div style="display:flex;flex-direction:column;gap:6px"><label class="sw"><input type="checkbox" id="hidePos" ${p.hidePos ? "checked" : ""}>Hide position from parent</label><label class="sw"><input type="checkbox" id="rwk" ${(p.rw || []).includes(wk(new Date())) ? "checked" : ""}>Read this week (no test)</label></div></div></div>
+   <div style="display:flex;flex-direction:column;gap:6px"><label class="sw"><input type="checkbox" id="hidePos" ${p.hidePos ? "checked" : ""}>Hide position from parent</label><label class="sw" title="Give this pupil tajweed rules to practise in SchoolTilaawah"><input type="checkbox" id="tjOn" ${p.tj ? "checked" : ""}>🎙️ Tajweed</label><label class="sw"><input type="checkbox" id="rwk" ${(p.rw || []).includes(wk(new Date())) ? "checked" : ""}>Read this week (no test)</label></div></div></div>
+  ${p.tj ? `<div class="card" id="tjCard" style="margin-bottom:14px"><h3 style="margin:0 0 4px">🎙️ Tajweed rules to practise</h3><p class="muted" style="margin:0 0 8px">Tick the rules ${esc(nm(p))} should practise. They open for them in SchoolTilaawah's Tajweed lessons (with al-Husary's examples), marked ⭐ – whatever their year.</p><div id="tjL" class="muted">Loading the rules…</div></div>` : ""}
   <div class="grid2">
    <div class="card"><h3>Add a test result</h3>
     <div class="rtrk"><span>Also record for this pupil:</span><label class="sw"><input type="checkbox" data-lv="q" ${q.on ? "checked" : ""}>Qaaidah</label><label class="sw"><input type="checkbox" data-lv="b" ${lv.b?.on ? "checked" : ""}>Bridge to Qur'an</label><label class="sw"><input type="checkbox" data-lv="r" ${lv.r?.on ? "checked" : ""}>Qur'an recitation</label></div>
@@ -1342,6 +1343,15 @@ function wireTracker(p) {
   };
   $("#focus").onchange = e => mutate(id, d => d.focus = e.target.value);
   $("#hidePos").onchange = e => mutate(id, d => d.hidePos = e.target.checked);
+  // Tajweed for this pupil: switched on, the teacher picks the rules they practise (sent to SchoolTilaawah with their passes)
+  $("#tjOn").onchange = e => { const on = e.target.checked; mutate(id, d => { d.tj = on; if (!d.tjr) d.tjr = []; }); setTimeout(renderTracker, 60); };
+  if ($("#tjL")) (async () => { let L; try { L = window._tjL || (window._tjL = await (await fetch("https://zax1972-rgb.github.io/tilaawah-web/tajweed/lessons.json")).json()); } catch (e) { $("#tjL").textContent = "The rules could not be loaded – check the internet."; return; }
+    const on = new Set(A.P[id]?.tjr || []), box = $("#tjL"); if (!box) return;
+    box.className = ""; box.innerHTML = `<div class="row" style="gap:8px;margin-bottom:6px"><button class="btn sm" id="tjAll">Tick all</button><button class="btn sm" id="tjNone">Untick all</button><span class="muted" id="tjN"></span></div><div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:6px">${L.map((x, i) => `<label style="display:flex;gap:8px;align-items:flex-start;padding:6px 8px;border-radius:10px;background:#fff4ea;cursor:pointer"><input type="checkbox" data-r="${x.n}" ${on.has(x.n) ? "checked" : ""}><span><b>${i + 1}. ${esc(x.t)}</b><br><span class="muted" style="font-size:.85em">${esc(x.name)}</span></span></label>`).join("")}</div>`;
+    const save = () => { const r = [...box.querySelectorAll("input[data-r]:checked")].map(x => +x.dataset.r); $("#tjN").textContent = `${r.length} of ${L.length} given`; mutate(id, d => { d.tjr = r; }); };
+    box.querySelectorAll("input[data-r]").forEach(x => x.onchange = save); $("#tjN").textContent = `${on.size} of ${L.length} given`;
+    $("#tjAll").onclick = () => { box.querySelectorAll("input[data-r]").forEach(x => x.checked = true); save(); };
+    $("#tjNone").onclick = () => { box.querySelectorAll("input[data-r]").forEach(x => x.checked = false); save(); }; })();
   $("#rwk").onchange = e => mutate(id, d => { const w = wk(new Date()); d.rw = (d.rw || []).filter(x => x !== w); if (e.target.checked) d.rw.push(w); });
   $("#pace").oninput = e => $("#pv").textContent = e.target.value;
   $("#pace").onchange = e => { mutate(id, d => d.pace = +e.target.value); setTimeout(renderTracker, 60); };

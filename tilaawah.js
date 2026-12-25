@@ -603,7 +603,7 @@
         const nw = H.nw ? tag(H.nw.items, `New juz · Juz ${H.nw.j}`) : [];
         if (H.nw || H.lq.length || H.op.length) rv = { h: 1, d: H.days.map((d) => [...nw, ...(d.last ? tag(d.last.items, `Last juz · Juz ${d.last.j}${app.partName(4, d.last.i)}`) : []), ...(d.old ? tag(d.old.items, `Old hifdh · Juz ${d.old.j}${app.partName(d.old.k, d.old.i)}`) : [])]) };
       } else { const R = app.revision ? app.revision(p, app.revDays ? app.revDays(p) : (p.rev14 ? 14 : 7)) : null; if (R && R.days && R.days.length && R.total) rv = { d: R.days.map((d) => d.items.map((it) => [it.s, it.a, it.b])) }; } } catch (e) { }
-    return { t, mt, rt, sd, rv, qd: !!(p.lv && p.lv.q && p.lv.q.on) };   // qd: the Qaaidah is switched on (unlocks the Qaaidah games)
+    return { t, mt, rt, sd, rv, qd: !!(p.lv && p.lv.q && p.lv.q.on), ...(p.tj && (p.tjr || []).length ? { tj: p.tjr } : {}) };   // tj: the tajweed rules this pupil has been given to practise   // qd: the Qaaidah is switched on (unlocks the Qaaidah games)
   }
   async function psMap(force) {   // tracker pupil → their SchoolTilaawah record
     const m = jget(PMK); if (!force && m.at && Date.now() - m.at < DAY) return m.v || {};
@@ -661,7 +661,8 @@
   // ---------- releasing Arabic / Islamic Studies topics to a class ----------
   const LEARN = 'https://zax1972-rgb.github.io/tilaawah-web/learn/', TOPICS = {};
   const yearOf = (n) => { const m = /(?:year|yr|y)\s*(\d)/i.exec(n || ''); return m ? +m[1] : 0; };
-  async function topics(subj) { if (!TOPICS[subj] || Date.now() - (TOPICS[subj + 'At'] || 0) > 60000) { TOPICS[subj + 'At'] = Date.now(); TOPICS[subj] = null; } if (!TOPICS[subj]) TOPICS[subj] = await (await fetch((subj === 'du' ? LEARN.replace(/learn\/$/, 'duaas/duaas.json') : LEARN + (subj === 'is' ? 'islamic.json' : 'arabic.json')) + '?v=' + Date.now())).json(); return TOPICS[subj]; }
+  async function tjTopics() { if (!TOPICS.tj) { const L = await (await fetch(LEARN.replace(/learn\/$/, 'tajweed/lessons.json') + '?v=' + Date.now())).json(); TOPICS.tj = L.map((x, i) => ({ id: x.id, n: i + 1, title: x.t, unit: x.name, rule: x.n })); } return TOPICS.tj; }
+  async function topics(subj) { if (subj === 'tj') return tjTopics(); if (!TOPICS[subj] || Date.now() - (TOPICS[subj + 'At'] || 0) > 60000) { TOPICS[subj + 'At'] = Date.now(); TOPICS[subj] = null; } if (!TOPICS[subj]) TOPICS[subj] = await (await fetch((subj === 'du' ? LEARN.replace(/learn\/$/, 'duaas/duaas.json') : LEARN + (subj === 'is' ? 'islamic.json' : 'arabic.json')) + '?v=' + Date.now())).json(); return TOPICS[subj]; }
   async function topicsBox(subj0) {
     const app = A(); let sch; try { sch = await findSchool(); } catch (e) { app.toast(e.message, 5000); return; }
     const cls = sch.classes.filter((c) => !/^\s*ex[\s-]*(students?|pupils?)\b/i.test(c.name || ''));
@@ -676,15 +677,16 @@
         <div class="row" style="justify-content:space-between;align-items:center"><h3 style="margin:0">📚 Release lessons to class</h3><button class="btn sm" id="tpX">Close</button></div>
         <p class="muted">Tick the topics you have taught. Pupils of the class can open them in SchoolTilaawah (after 15 minutes of reading that day), earn points for right answers and pass each topic. Each class only sees its own year. <b>Duaas</b>: each class gets its own year's duaa book, and pupils see only their year's released duaas in the Duaas section. </p>
         <div class="row" style="gap:8px;flex-wrap:wrap"><select id="tpC">${cls.map((c) => `<option value="${c.id}" ${c === cur ? 'selected' : ''}>${c.name}</option>`).join('')}</select>
-          <button class="btn sm ${subj === 'is' ? 'p' : ''}" data-s="is">🕌 Islamic Studies</button><button class="btn sm ${subj === 'ar' ? 'p' : ''}" data-s="ar">🔤 Arabic</button><button class="btn sm ${subj === 'du' ? 'p' : ''}" data-s="du">🤲 Duaas</button></div>${subj === 'du' && !yearOf(cur.name) ? `<div class="row" style="gap:6px;flex-wrap:wrap;margin-top:8px" role="group" aria-label="Duaa book">${[1, 2, 3, 4, 5, 6].map((n) => `<button class="btn sm ${(dy || yearOf(cur.name) || 1) === n ? 'p' : ''}" data-dy="${n}">Year ${n} book</button>`).join('')}</div>` : ''}
+          <button class="btn sm ${subj === 'is' ? 'p' : ''}" data-s="is">🕌 Islamic Studies</button><button class="btn sm ${subj === 'ar' ? 'p' : ''}" data-s="ar">🔤 Arabic</button><button class="btn sm ${subj === 'du' ? 'p' : ''}" data-s="du">🤲 Duaas</button><button class="btn sm ${subj === 'tj' ? 'p' : ''}" data-s="tj">🎙️ Tajweed</button></div>${subj === 'du' && !yearOf(cur.name) ? `<div class="row" style="gap:6px;flex-wrap:wrap;margin-top:8px" role="group" aria-label="Duaa book">${[1, 2, 3, 4, 5, 6].map((n) => `<button class="btn sm ${(dy || yearOf(cur.name) || 1) === n ? 'p' : ''}" data-dy="${n}">Year ${n} book</button>`).join('')}</div>` : ''}
         <div id="tpL" style="margin-top:10px">Loading…</div></div>`;
       box.querySelector('#tpX').onclick = close; box.onclick = (e) => { if (e.target === box) close(); };
       box.querySelector('#tpC').onchange = async (e) => { cur = cls.find((c) => c.id === e.target.value); await load(); draw(); };
       box.querySelectorAll('[data-dy]').forEach((b) => b.onclick = () => { dy = +b.dataset.dy; draw(); }); box.querySelectorAll('[data-s]').forEach((b) => b.onclick = () => { subj = b.dataset.s; draw(); });
       let all = []; try { all = await topics(subj); } catch (e) { box.querySelector('#tpL').textContent = 'Could not load the topics.'; return; }
       const y = subj === 'du' ? yearOf(cur.name) || dy || 1 : yearOf(cur.name),   // duaas: a class with a year number gets its own year's book only
-      mine = all.filter((t) => t.year === y), on = new Set(rel[subj] || []);
+      mine = subj === 'tj' ? (y === 5 || y === 6 ? all : []) : all.filter((t) => t.year === y), on = new Set(rel[subj] || []);   // tajweed: Years 5 and 6 only (others: give rules to a pupil from their tracker)
       const L = box.querySelector('#tpL');
+      if (!mine.length && subj === 'tj') { L.innerHTML = `<p class="muted">Tajweed lessons are released to Year 5 and Year 6 classes. Pupils in other classes see the lessons locked – to give one pupil rules to practise, open their page in the Tracker and switch on <b>Tajweed</b>.</p>`; return; }
       if (!mine.length) { L.innerHTML = y ? `<p class="muted">No ${subj === 'is' ? 'Islamic Studies' : 'Arabic'} topics for Year ${y} yet.</p>` : `<p class="muted">This class has no year number in its name (e.g. "Year 3"), so it has no topics here. Duaas can still be released to it.</p>`; return; }
       L.innerHTML = `<div class="row" style="gap:8px;margin-bottom:6px"><button class="btn sm" id="tpAll">Tick all</button><button class="btn sm" id="tpNone">Untick all</button><span class="muted" id="tpN"></span></div>
         <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:6px">${mine.map((t) => `<label style="display:flex;gap:8px;align-items:flex-start;padding:6px 8px;border-radius:10px;background:#f6f3fb;cursor:pointer"><input type="checkbox" data-id="${t.id}" ${on.has(t.id) ? 'checked' : ''}><span><b>${t.n}. ${t.title}</b><br><span class="muted" style="font-size:.85em">${t.unit || ''}</span></span></label>`).join('')}</div>`;
