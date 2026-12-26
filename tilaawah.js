@@ -709,5 +709,5 @@
     const d = obj(await fs('GET', `/schools/${c.sid}/classes/${c.id}`)); try { return d.rel ? JSON.parse(d.rel) : {}; } catch (e) { return {}; }
   }
   setInterval(button, 1500); addEventListener('load', () => setTimeout(button, 800));
-  window.TILAAWAH_READING = { learnRel, learnTopics: topics, learnAward, topicsBox, changed, psPush, psOf, open, classLeague, schoolLeague, adminCard, recCard, pruneLeague };
+  window.TILAAWAH_READING = { signedIn: () => !!S?.rt, psStatus: () => ({ busy: psBusy, err: psErr }), learnRel, learnTopics: topics, learnAward, topicsBox, changed, psPush, psOf, open, classLeague, schoolLeague, adminCard, recCard, pruneLeague };
 })();

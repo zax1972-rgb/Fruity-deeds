@@ -1245,7 +1245,14 @@ function openBook(id, book, ty) {
   ov = document.createElement("div"); ov.id = "bkOv"; ov.style.cssText = "position:fixed;inset:0;z-index:9999;background:#0b1a2b;display:flex;flex-direction:column";
   ov.innerHTML = `<div style="display:flex;align-items:center;gap:10px;padding:6px 10px;color:#fff;font-weight:700"><span style="flex:1">Marking ${esc(nm(p))}'s ${book === "q" ? "Qaaidah" : book === "b" ? "Bridge to Qur'an" : ty === "memo" ? "Qur'an – memorisation" : "Qur'an – recitation"}</span><button class="btn sm" id="bkX">✕ Close</button></div><iframe id="bkF" title="Pupil's book" allow="autoplay" style="flex:1;border:0;width:100%;background:#fff"></iframe>`;
   document.body.appendChild(ov); const fr = $("#bkF"); fr.src = src;
-  const close = () => { removeEventListener("message", onMsg); ov.remove(); setTimeout(renderTracker, 60); };
+  if (R.signedIn && !R.signedIn()) toast("You're not signed in to SchoolTilaawah here: your marks are kept, and reach " + nm(p) + " once you sign in (📖 Tilaawah button).", 8000);
+  // send what was marked to the pupil's SchoolTilaawah straight away (it is also sent a few seconds after each change)
+  const close = () => { removeEventListener("message", onMsg); ov.remove(); setTimeout(renderTracker, 60); try { const who = nm(A.P[id]), send = (tries) => R.psPush([id], true).then(n => { const st = R.psStatus ? R.psStatus() : {};
+      if (!R.signedIn()) return toast("Saved here – sign in to SchoolTilaawah (📖 Tilaawah button) so " + who + " sees it.", 7000);
+      if (n) return toast("Sent to " + who + "'s SchoolTilaawah ✓");
+      if ((st.busy || !st.err) && tries) return setTimeout(() => send(tries - 1), 4000);
+      toast(st.err ? "Saved, but it couldn't be sent to SchoolTilaawah: " + st.err : "Saved – but no SchoolTilaawah record is linked to " + who + " yet, so they can't see it. Link them in the reading-time approval box.", 10000); });
+    if (R.psPush) setTimeout(() => send(2), 1500); } catch (e) { } };
   $("#bkX").onclick = close;
   function onMsg(e) {
     if (e.source !== fr.contentWindow || !e.data) return;
@@ -1289,7 +1296,7 @@ function trackerBody(p) {
   return `<div class="card" style="margin-bottom:14px"><div class="row"><div style="width:84px">${R.fruit(p.fruit)}</div><div class="grow"><h2 style="margin:0">${esc(nm(p))}</h2><div class="muted">${YEARN[y]} · ${esc(cls()?.name || "")} · <b class="${v < 0 ? "neg" : ""}">${v} points</b> · grades out of ${mx}</div>
    <div class="prog" style="margin-top:6px" title="Qur'an memorised"><i style="width:${Math.min(100, qPct(p)).toFixed(2)}%"></i></div><div class="muted">${qPct(p).toFixed(1)}% of the Qur'an memorised (${versesKnown(p)} of ${N.TOTAL_VERSES} verses)</div>
    <div class="row" style="gap:6px;flex-wrap:wrap;margin-top:8px;align-items:center" title="Open their book as they see it in SchoolTilaawah: mark mistakes, passes (with your stamp, the date and a comment) and the next target – they see it all at home"><b style="font-size:.95em">📖 Mark in their book:</b><button class="btn sm" data-bk="q">📘 Qaaidah</button><button class="btn sm" data-bk="b">🌉 Bridge</button><button class="btn sm" data-bk="m">📗 Qur'an</button>${(() => { const n = Object.values(p.mk || {}).reduce((a, x) => a + (x || []).length, 0); return n ? `<span class="muted">${n} mistake${n === 1 ? "" : "s"} marked</span>` : ""; })()}</div>
-   ${(() => { const t = p.tg || {}, nm2 = x => x && x.s && N.SURAH[x.s - 1] ? `${esc(N.SURAH[x.s - 1][0])} ${x.a}` : "", parts = [t.mm && `memorise up to <b>${nm2(t.mm)}</b>`, t.m && `read up to <b>${nm2(t.m)}</b>`].filter(Boolean);
+   ${(() => { const t = p.tg || {}, nm2 = x => x && x.s && N.SURAH[x.s - 1] ? `${esc(N.SURAH[x.s - 1][0])} ${x.a0 && x.a0 < x.a ? x.a0 + "–" : ""}${x.a}` : "", parts = [t.mm && `memorise up to <b>${nm2(t.mm)}</b>`, t.m && `read up to <b>${nm2(t.m)}</b>`].filter(Boolean);
      return parts.length ? `<div style="margin-top:6px;color:#d0021b;font-weight:700">🎯 Next week's target: ${parts.join(" · ")}</div>` : ""; })()}</div>
    <div style="display:flex;flex-direction:column;gap:6px"><label class="sw"><input type="checkbox" id="hidePos" ${p.hidePos ? "checked" : ""}>Hide position from parent</label><label class="sw" title="Give this pupil tajweed rules to practise in SchoolTilaawah"><input type="checkbox" id="tjOn" ${p.tj ? "checked" : ""}>🎙️ Tajweed</label><label class="sw"><input type="checkbox" id="rwk" ${(p.rw || []).includes(wk(new Date())) ? "checked" : ""}>Read this week (no test)</label></div></div></div>
   ${p.tj ? `<div class="card" id="tjCard" style="margin-bottom:14px"><h3 style="margin:0 0 4px">🎙️ Tajweed rules to practise</h3><p class="muted" style="margin:0 0 8px">Tick the rules ${esc(nm(p))} should practise. They open for them in SchoolTilaawah's Tajweed lessons (with al-Husary's examples), marked ⭐ – whatever their year.</p><div id="tjL" class="muted">Loading the rules…</div></div>` : ""}
