@@ -621,7 +621,11 @@
   async function psPush(pids, force) {   // send the passes that changed since last time
     if (!S?.rt) { psErr = 'not signed in to SchoolTilaawah'; return 0; } if (psBusy) return 0; psBusy = true; let n = 0; psErr = '';
     try {
-      const map = await psMap(force), sent = jget(PSK), app = A();
+      // one pupil: the saved list of who is who (re-read at most once an hour, only when that pupil is missing from it) – reading
+      // every pupil in both databases each time used up the free daily allowance of database reads
+      let map = await psMap(force && !pids);
+      if (pids && pids.some((id) => !map[id]) && Date.now() - (jget(PMK).at || 0) > 36e5) map = await psMap(true);
+      const sent = jget(PSK), app = A();
       const ps = pids ? (await Promise.all(pids.map((id) => app.db.collection('pupils').doc(id).get()))).filter((d) => d.exists).map((d) => ({ id: d.id, ...d.data() }))
         : (await app.db.collection('pupils').get()).docs.map((d) => ({ id: d.id, ...d.data() }));
       for (const p of ps) {
@@ -639,7 +643,7 @@
   }
   // after a test is saved (or deleted), that pupil's passes go to SchoolTilaawah a few seconds later; everyone's once a day
   const psT = {}; let psHooked = false;
-  function changed(pid) { if (!S?.rt || !pid) return; clearTimeout(psT[pid]); psT[pid] = setTimeout(() => psPush([pid]).then((n) => { if (!n) setTimeout(() => psPush([pid], true), 8000); }), 3000); }
+  function changed(pid) { if (!S?.rt || !pid) return; clearTimeout(psT[pid]); psT[pid] = setTimeout(() => psPush([pid]).then((n) => { if (!n && psErr && !/quota|exhausted/i.test(psErr)) setTimeout(() => psPush([pid], true), 8000); }), 3000); }
   function psHook() {
     const app = A(); if (psHooked || !app?.mutate) return; psHooked = true; const orig = app.mutate;
     app.mutate = function (pid, fn, ...rest) { const r = orig.call(this, pid, fn, ...rest); changed(pid); return r; };
