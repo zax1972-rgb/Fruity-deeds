@@ -1226,16 +1226,23 @@ function pupilList() { return `<div class="plist">${pupils().map(p => `<button d
 // The book page (SchoolTilaawah's mark.js) sends back the mistakes, passes and next target; they are kept on the pupil
 // (mk, tg, tests, comments) and go to their SchoolTilaawah record with their passes, so they see them at home.
 const ST_URL = "https://zax1972-rgb.github.io/tilaawah-web/";
-function openBook(id, book) {
+function openBook(id, book, ty) {
+  if (book === "m" && !ty) {   // the Qur'an: memorisation and recitation are at different places in their mushaf
+    const d = document.createElement("div"); d.id = "bkAsk"; d.style.cssText = "position:fixed;inset:0;z-index:9999;background:#0006;display:grid;place-items:center;padding:16px";
+    d.innerHTML = `<div class="card" style="max-width:420px;width:100%;text-align:center"><h3 style="margin:0 0 6px">📗 ${esc(nm(A.P[id]))}'s Qur'an</h3><p class="muted" style="margin:0 0 12px">Which do you want to mark?</p>
+      <div style="display:grid;gap:8px"><button class="btn p" data-t="memo">🧠 Memorisation</button><button class="btn p" data-t="recit">📖 Qur'an reading (recitation)</button><button class="btn" data-t="">Cancel</button></div></div>`;
+    document.body.appendChild(d); d.onclick = e => { const b = e.target.closest("[data-t]"); if (!b && e.target !== d) return; d.remove(); if (b && b.dataset.t) openBook(id, "m", b.dataset.t); };
+    return;
+  }
   const p = A.P[id]; if (!p) return; const R = window.TILAAWAH_READING; if (!R?.psOf) return toast("SchoolTilaawah isn't ready yet – try again in a moment.");
   const ps = R.psOf(p), last = ty => [...(p.tests || [])].filter(t => !t.ab && (Array.isArray(ty) ? ty.includes(t.ty) : t.ty === ty)).sort((a, b) => (a.at || 0) - (b.at || 0) || (a.d < b.d ? -1 : 1)).pop();
-  const lq = last("qaidah"), lm = last(["recit", "memo"]), lb = last("bridge");
-  const data = { book, name: nm(p), by: by(), gmax: gmax(yearP(p)), comments: SET().comments, ps, mk: p.mk || {}, at: lm ? { s: lm.s, a: lm.b || 1 } : null };
+  const lq = last("qaidah"), lm = last(ty || ["recit", "memo"]), lb = last("bridge");   // opens where they last read to you
+  const data = { book, name: nm(p), by: by(), gmax: gmax(yearP(p)), comments: SET().comments, ps, mk: p.mk || {}, ty: ty || "", lv: lb?.lv ? parseInt(lb.lv) || 0 : 0, at: lm ? { s: lm.s, a: lm.b || 1 } : (() => { const f = ty === "memo" && frontier(p); return f && f.s ? { s: f.s, a: f.v || 1 } : null; })() };
   try { sessionStorage.setItem("fd.mark", JSON.stringify(data)); sessionStorage.removeItem("fd.markPage"); } catch (e) { }
   const src = ST_URL + (book === "q" ? "qaaidah/index.html?fdmark=1" + (lq?.pg ? "#p" + lq.pg : "") : book === "b" ? "bridge/index.html?fdmark=1" : "index.html?fdmark=1&quran");
   let ov = $("#bkOv"); if (ov) ov.remove();
   ov = document.createElement("div"); ov.id = "bkOv"; ov.style.cssText = "position:fixed;inset:0;z-index:9999;background:#0b1a2b;display:flex;flex-direction:column";
-  ov.innerHTML = `<div style="display:flex;align-items:center;gap:10px;padding:6px 10px;color:#fff;font-weight:700"><span style="flex:1">Marking ${esc(nm(p))}'s ${book === "q" ? "Qaaidah" : book === "b" ? "Bridge to Qur'an" : "Qur'an"}</span><button class="btn sm" id="bkX">✕ Close</button></div><iframe id="bkF" title="Pupil's book" allow="autoplay" style="flex:1;border:0;width:100%;background:#fff"></iframe>`;
+  ov.innerHTML = `<div style="display:flex;align-items:center;gap:10px;padding:6px 10px;color:#fff;font-weight:700"><span style="flex:1">Marking ${esc(nm(p))}'s ${book === "q" ? "Qaaidah" : book === "b" ? "Bridge to Qur'an" : ty === "memo" ? "Qur'an – memorisation" : "Qur'an – recitation"}</span><button class="btn sm" id="bkX">✕ Close</button></div><iframe id="bkF" title="Pupil's book" allow="autoplay" style="flex:1;border:0;width:100%;background:#fff"></iframe>`;
   document.body.appendChild(ov); const fr = $("#bkF"); fr.src = src;
   const close = () => { removeEventListener("message", onMsg); ov.remove(); setTimeout(renderTracker, 60); };
   $("#bkX").onclick = close;
