@@ -1269,12 +1269,28 @@ function openBook(id, book, ty) {
       if (m.book === "m" && P.s && P.b) t = { ty: P.ty === "memo" ? "memo" : "recit", d: dt, g, s: +P.s, a: +P.a || 1, b: +P.b };
       if (!t) return;
       addTest(id, t); SND.good();
+      if (t.ty === "memo") autoKnown(id, t.s);
       if (m.c) mutate(id, d => { d.cm = d.cm || []; d.cm.push({ i: uid(), t: Date.now() + 5, x: String(m.c).slice(0, 600), by: by() }); });
       toast("Pass saved – " + nm(A.P[id]) + " will see the stamp.");
       setTimeout(() => { try { const ps2 = window.TILAAWAH_READING.psOf(A.P[id]); data.ps = ps2; fr.contentWindow.postMessage({ fdmPs: ps2 }, "*"); } catch (x) { } }, 400);
     }
   }
   addEventListener("message", onMsg);
+}
+// a surah (or juz) whose every āyah has been passed in memorisation tests is added to the surahs / juz they already know
+function autoKnown(id, s0) {
+  const p = A.P[id]; if (!p) return;
+  const cov = s => { if ((p.known || []).includes(s)) return [[1, N.SURAH[s - 1][2]]];
+    const iv = (p.tests || []).filter(t => t.ty === "memo" && !t.ab && +t.s === s && t.b).map(t => [+t.a || 1, +t.b]).sort((x, y) => x[0] - y[0]), out = [];
+    for (const [a, b] of iv) { const l = out[out.length - 1]; if (l && a <= l[1] + 1) l[1] = Math.max(l[1], b); else out.push([a, b]); } return out; };
+  const has = (s, a, b) => cov(s).some(([x, y]) => x <= a && y >= b);
+  const addS = [], addJ = [];
+  if (s0 && !(p.known || []).includes(s0) && has(s0, 1, N.SURAH[s0 - 1][2])) addS.push(s0);
+  for (let j = 1; j <= 30; j++) { if ((p.hold || []).map(Number).includes(j) || j === +p.hcur || j === +p.hlast) continue;
+    const segs = juzSegs(j); if (s0 && !segs.some(x => x.s === s0)) continue; if (segs.every(x => has(x.s, x.a, x.b))) addJ.push(j); }
+  if (!addS.length && !addJ.length) return;
+  mutate(id, d => { if (addS.length) d.known = [...new Set([...(d.known || []), ...addS])]; if (addJ.length) d.hold = [...new Set([...(d.hold || []).map(Number), ...addJ])]; });
+  toast(`${nm(p)} has now memorised ${[...addS.map(x => N.SURAH[x - 1][0]), ...addJ.map(j => "Juz " + j)].join(" and ")} in full – added to what they know.`, 6000);
 }
 function renderTracker() {
   const list = pupils(); if (!A.pid || !A.P[A.pid]) A.pid = list[0]?.id;
