@@ -57,11 +57,13 @@
     if (!force && SCH.v && Date.now() - SCH.at < 300000) return SCH.v;
     await token();
     const uid = S?.uid, mine = uid ? { fieldFilter: { field: { fieldPath: 'owner' }, op: 'EQUAL', value: { stringValue: uid } } } : null;
-    const run = async (sq) => { try { const r = await fs('POST', ':runQuery', { structuredQuery: sq }); return (Array.isArray(r) ? r : []).filter((x) => x.document).map((x) => obj(x.document)); } catch (e) { if (e.message === 'signin' || e.code === 401) throw e; return []; } };
+    const errs = [], run = async (sq) => { try { const r = await fs('POST', ':runQuery', { structuredQuery: sq }); return (Array.isArray(r) ? r : []).filter((x) => x.document).map((x) => obj(x.document)); } catch (e) { if (e.message === 'signin' || e.code === 401) throw e; errs.push(e.message); return []; } };
     const [owned, myCls, scan] = await Promise.all([mine ? run({ from: [{ collectionId: 'schools' }], where: mine }) : [], mine ? run({ from: [{ collectionId: 'classes' }], where: mine }) : [], run({ from: [{ collectionId: 'schools' }], limit: 50 })]);
     const sch = new Map(); for (const x of [...owned, ...scan]) if (isNoor(x.name)) sch.set(x.id, x);
     for (const id of new Set(myCls.map((c) => c.school).filter(Boolean))) if (!sch.has(id)) { try { const x = obj(await fs('GET', `/schools/${id}`)); if (isNoor(x.name)) sch.set(id, x); } catch (e) { } }
-    if (!sch.size) throw new Error(`${TL.school} was not found in SchoolTilaawah.`);
+    if (!sch.size) {   // say why: usually the account signed in here is not a confirmed Noor ul Islam teacher account
+      if (errs.length) { if (S) { S.id = null; saveS(); } throw new Error(`${errs[0]} (signed in to SchoolTilaawah here as ${S?.email || 'unknown'})`); }
+      throw new Error(`${TL.school} was not found in SchoolTilaawah (signed in here as ${S?.email || 'unknown'}).`); }
     const classes = new Map();
     await Promise.all([...sch.values()].map(async (x) => { let cs = []; try { cs = await list(`/schools/${x.id}/classes`); } catch (e) { } for (const c of cs) if (!classes.has(c.id)) classes.set(c.id, { ...c, sid: x.id }); }));
     for (const c of myCls) if (sch.has(c.school) && !classes.has(c.id)) classes.set(c.id, { id: c.id, name: c.name, teacher: c.teacher, sid: c.school });
