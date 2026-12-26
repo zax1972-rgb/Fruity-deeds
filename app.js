@@ -837,7 +837,7 @@ function openDetail(id) {
   const q = p.lv?.q?.on ? `Page ${p.lv.q.pg || 1}${p.lv.q.bx ? ", box " + p.lv.q.bx : ""}` : "—";
   const d = $("#detail");
   // their books: open at their last place to mark it; greyed out until switched on in their tracker
-  const hasM = (p.tests || []).some(t => t.ty === "memo") || (p.known || []).length > 0, onB = { q: !!p.lv?.q?.on, b: !!p.lv?.b?.on, m: !!p.lv?.r?.on };
+  const hasM = (p.tests || []).some(t => t.ty === "memo") || (p.known || []).length > 0, onB = onBooks(p);
   const bk = (k, ic, t) => `<button class="dBk" data-bk="${k}" ${onB[k] ? "" : "disabled"} title="${onB[k] ? "Open their " + t + " at their last place" : t + " – switch it on in their tracker first"}" aria-label="${t}">${ic}</button>`;
   d.innerHTML = `<div class="big"><div class="dBks">${bk("q", "📘", "Qaaidah")}${bk("b", "🌉", "Bridge to Qur'an")}${bk("m", "📗", "Qur'an")}</div><div class="wx w-${wxOf(v)}"></div><div class="fz">${R.fruit(p.fruit)}</div><div class="nmb">${esc(nm(p))}</div><button class="x" aria-label="Close">✕</button></div>
   <div class="stats"><h2>${esc(nm(p))}</h2><div class="muted">${esc(R.BY[p.fruit]?.n || "")} · ${esc(cls()?.name || "")} · ${WXN[wxOf(v)]} · ${lvlName} frame</div>
@@ -849,7 +849,7 @@ function openDetail(id) {
   <h3>Recent points</h3><div class="log">${L.slice(-12).reverse().map(l => `<div class="row" style="gap:6px"><span>${esc(l.e || "")}</span><span class="grow">${esc(l.r)}<br><span class="by">${whoPts(l)}</span></span><b class="${l.v < 0 ? "neg" : ""}">${l.v > 0 ? "+" : ""}${l.v}</b></div>`).join("") || `<span class="muted">No points yet.</span>`}</div>
 </div>`;
   d.classList.add("show");
-  d.onclick = e => { const bb = e.target.closest("[data-bk]"); if (bb && !bb.disabled) { d.classList.remove("show"); const k = bb.dataset.bk; openBook(id, k, k === "m" && !p.lv?.r?.on ? "memo" : k === "m" && !hasM ? "recit" : undefined); return; }
+  d.onclick = e => { const bb = e.target.closest("[data-bk]"); if (bb && !bb.disabled) { d.classList.remove("show"); const k = bb.dataset.bk; openBook(id, k, k === "m" && !(p.lv?.r?.on || (p.tests || []).some(t => t.ty === "recit")) ? "memo" : k === "m" && !hasM ? "recit" : undefined); return; }
     if (e.target.closest(".x")) d.classList.remove("show"); if (e.target.closest("[data-g]")) { d.classList.remove("show"); openSheet([id], "ind", nm(p)); } if (e.target.closest("[data-t]")) { d.classList.remove("show"); A.pid = id; go("tracker"); } };
 }
 addEventListener("keydown", e => { if (e.key === "Escape") { $("#detail").classList.remove("show"); closeSheet(); } });
@@ -1232,6 +1232,13 @@ function pupilList() { return `<div class="plist">${pupils().map(p => `<button d
 // The book page (SchoolTilaawah's mark.js) sends back the mistakes, passes and next target; they are kept on the pupil
 // (mk, tg, tests, comments) and go to their SchoolTilaawah record with their passes, so they see them at home.
 const ST_URL = "https://zax1972-rgb.github.io/tilaawah-web/";
+// which books a pupil is on: switched on in the tracker, or (until switched off) whatever their results already show
+function onBooks(p) {
+  const lv = p.lv || {}, T = p.tests || [], has = (...ty) => T.some(t => ty.includes(t.ty));
+  const f = (o, data) => !!o && o.off ? false : !!(o && o.on) || data;
+  return { q: f(lv.q, has("qaidah") || !!lv.q?.pg && lv.q.pg > 1), b: f(lv.b, has("bridge")), m: f(lv.r, has("memo", "recit") || (p.known || []).length > 0 || !!p.hifz) };
+}
+A.onBooks = onBooks;
 function openBook(id, book, ty) {
   if (book === "m" && !ty) {   // the Qur'an: memorisation and recitation are at different places in their mushaf
     const d = document.createElement("div"); d.id = "bkAsk"; d.style.cssText = "position:fixed;inset:0;z-index:9999;background:#0006;display:grid;place-items:center;padding:16px";
@@ -1328,7 +1335,7 @@ function trackerBody(p) {
   const testLine = t => `${TYN[t.ty]}${t.s ? ` · ${esc(N.SURAH[t.s - 1][0])} ${t.a || 1}–${t.b || ""}` : ""}${t.ty === "qaidah" && t.pg ? ` · page ${t.pg}${t.bx ? " box " + t.bx : ""}` : ""}${t.lv ? " · " + esc(t.lv) : ""}`;
   return `<div class="card" style="margin-bottom:14px"><div class="row"><div style="width:84px">${R.fruit(p.fruit)}</div><div class="grow"><h2 style="margin:0">${esc(nm(p))}</h2><div class="muted">${YEARN[y]} · ${esc(cls()?.name || "")} · <b class="${v < 0 ? "neg" : ""}">${v} points</b> · grades out of ${mx}</div>
    <div class="prog" style="margin-top:6px" title="Qur'an memorised"><i style="width:${Math.min(100, qPct(p)).toFixed(2)}%"></i></div><div class="muted">${qPct(p).toFixed(1)}% of the Qur'an memorised (${versesKnown(p)} of ${N.TOTAL_VERSES} verses)</div>
-   <div class="row" style="gap:6px;flex-wrap:wrap;margin-top:8px;align-items:center" title="Open their book as they see it in SchoolTilaawah: mark mistakes, passes (with your stamp, the date and a comment) and the next target – they see it all at home"><b style="font-size:.95em">📖 Their books:</b>${[["q", "📘", "Qaaidah", lv.q?.on], ["b", "🌉", "Bridge", lv.b?.on], ["m", "📗", "Qur'an", lv.r?.on]].map(([k, ic, t, on]) => `<span class="bkT${on ? " on" : ""}"><label class="sw" title="${t}: switch on if ${esc(p.first)} is on it (tested and tracked), off if not"><input type="checkbox" data-lvt="${k}" ${on ? "checked" : ""}></label><button class="btn sm" data-bk="${k}" ${on ? "" : "disabled"} title="${on ? "Open their " + t + " at their last place to mark it" : "Switch " + t + " on first"}">${ic} ${t}</button></span>`).join("")}${(() => { const n = Object.values(p.mk || {}).reduce((a, x) => a + (x || []).length, 0); return n ? `<span class="muted">${n} mistake${n === 1 ? "" : "s"} marked</span>` : ""; })()}</div>
+   <div class="row" style="gap:6px;flex-wrap:wrap;margin-top:8px;align-items:center" title="Open their book as they see it in SchoolTilaawah: mark mistakes, passes (with your stamp, the date and a comment) and the next target – they see it all at home"><b style="font-size:.95em">📖 Their books:</b>${(() => { const ob = onBooks(p); return [["q", "📘", "Qaaidah", ob.q], ["b", "🌉", "Bridge", ob.b], ["m", "📗", "Qur'an", ob.m]]; })().map(([k, ic, t, on]) => `<span class="bkT${on ? " on" : ""}"><label class="sw" title="${t}: switch on if ${esc(p.first)} is on it (tested and tracked), off if not"><input type="checkbox" data-lvt="${k}" ${on ? "checked" : ""}></label><button class="btn sm" data-bk="${k}" ${on ? "" : "disabled"} title="${on ? "Open their " + t + " at their last place to mark it" : "Switch " + t + " on first"}">${ic} ${t}</button></span>`).join("")}${(() => { const n = Object.values(p.mk || {}).reduce((a, x) => a + (x || []).length, 0); return n ? `<span class="muted">${n} mistake${n === 1 ? "" : "s"} marked</span>` : ""; })()}</div>
    ${(() => { const t = p.tg || {}, nm2 = x => x && x.s && N.SURAH[x.s - 1] ? `${esc(N.SURAH[x.s - 1][0])} ${x.a0 && x.a0 < x.a ? x.a0 + "–" : ""}${x.a}` : "", parts = [t.mm && `memorise up to <b>${nm2(t.mm)}</b>`, t.m && `read up to <b>${nm2(t.m)}</b>`].filter(Boolean);
      return `<div class="row" style="margin-top:6px;gap:10px;flex-wrap:wrap;align-items:center">${parts.length ? `<span style="color:#d0021b;font-weight:700">🎯 Next week's target: ${parts.join(" · ")}</span>` : ""}
        <span class="pcT" title="How much they memorise: the next target is worked out from this when they pass the target"><b>Memorises</b><button class="btn sm" data-pc="-1" aria-label="Less">−</button><b>${p.pace || 5}</b><button class="btn sm" data-pc="1" aria-label="More">＋</button><select id="pcM"><option value="week" ${p.paceMode === "day" ? "" : "selected"}>lines a week</option><option value="day" ${p.paceMode === "day" ? "selected" : ""}>lines a day</option></select></span></div>`; })()}</div>
@@ -1466,7 +1473,7 @@ function wireTracker(p) {
   $$("[data-pc]").forEach(b => b.onclick = () => { mutate(id, d => d.pace = Math.max(1, Math.min(40, (d.pace || 5) + +b.dataset.pc))); setTimeout(renderTracker, 60); });
   { const pm = $("#pcM"); if (pm) pm.onchange = () => { mutate(id, d => d.paceMode = pm.value); setTimeout(renderTracker, 60); }; }
   $$("[data-lvt]").forEach(c => c.onchange = () => { const k = { q: "q", b: "b", m: "r" }[c.dataset.lvt], on = c.checked;
-    mutate(id, d => { const o = d.lv || {}; d.lv = { q: { pg: 1, bx: 0, ...(o.q || {}) }, b: { l: SET().bridge[0] || "", ...(o.b || {}) }, r: { l: SET().recit[0] || "", ...(o.r || {}) } }; d.lv[k].on = on; }); setTimeout(renderTracker, 80); });
+    mutate(id, d => { const o = d.lv || {}; d.lv = { q: { pg: 1, bx: 0, ...(o.q || {}) }, b: { l: SET().bridge[0] || "", ...(o.b || {}) }, r: { l: SET().recit[0] || "", ...(o.r || {}) } }; d.lv[k].on = on; d.lv[k].off = !on; }); setTimeout(renderTracker, 80); });
   $("#cadd").onclick = () => addC("cm", $("#cmt").value); $("#pcadd").onclick = () => addC("pcm", $("#pcmt").value);
   $("#tp").addEventListener("click", async e => {
     const q = e.target.closest("[data-qc]"); if (q) return addC("cm", S.comments[+q.dataset.qc]);
