@@ -836,7 +836,10 @@ function openDetail(id) {
   const tg = target(p), lvl = R.levelOf(v), lvlName = ["Starter", "Bronze star", "Silver star", "Gold star", "Lapis tile", "Ruby tile", "Royal palace"][lvl];
   const q = p.lv?.q?.on ? `Page ${p.lv.q.pg || 1}${p.lv.q.bx ? ", box " + p.lv.q.bx : ""}` : "—";
   const d = $("#detail");
-  d.innerHTML = `<div class="big"><div class="wx w-${wxOf(v)}"></div><div class="fz">${R.fruit(p.fruit)}</div><div class="nmb">${esc(nm(p))}</div><button class="x" aria-label="Close">✕</button></div>
+  // their books: open at their last place to mark it; greyed out until switched on in their tracker
+  const hasM = (p.tests || []).some(t => t.ty === "memo") || (p.known || []).length > 0, onB = { q: !!p.lv?.q?.on, b: !!p.lv?.b?.on, m: !!p.lv?.r?.on || hasM };
+  const bk = (k, ic, t) => `<button class="dBk" data-bk="${k}" ${onB[k] ? "" : "disabled"} title="${onB[k] ? "Open their " + t + " at their last place" : t + " – switch it on in their tracker first"}" aria-label="${t}">${ic}</button>`;
+  d.innerHTML = `<div class="big"><div class="dBks">${bk("q", "📘", "Qaaidah")}${bk("b", "🌉", "Bridge to Qur'an")}${bk("m", "📗", "Qur'an")}</div><div class="wx w-${wxOf(v)}"></div><div class="fz">${R.fruit(p.fruit)}</div><div class="nmb">${esc(nm(p))}</div><button class="x" aria-label="Close">✕</button></div>
   <div class="stats"><h2>${esc(nm(p))}</h2><div class="muted">${esc(R.BY[p.fruit]?.n || "")} · ${esc(cls()?.name || "")} · ${WXN[wxOf(v)]} · ${lvlName} frame</div>
   <div class="row" style="margin:10px 0 4px;gap:8px;flex-wrap:wrap"><button class="btn p" data-t="1">📈 Their tracker &amp; profile</button><button class="btn" data-g="1">⭐ Give points</button></div>
   <div class="kpis"><div class="kpi"><b class="${v < 0 ? "neg" : ""}">${v}</b><span>points (${ord(ri.pos)} of ${ri.n})</span></div><div class="kpi"><b>${qPct(p).toFixed(1)}%</b><span>of the Qur'an memorised</span></div>
@@ -846,7 +849,8 @@ function openDetail(id) {
   <h3>Recent points</h3><div class="log">${L.slice(-12).reverse().map(l => `<div class="row" style="gap:6px"><span>${esc(l.e || "")}</span><span class="grow">${esc(l.r)}<br><span class="by">${whoPts(l)}</span></span><b class="${l.v < 0 ? "neg" : ""}">${l.v > 0 ? "+" : ""}${l.v}</b></div>`).join("") || `<span class="muted">No points yet.</span>`}</div>
 </div>`;
   d.classList.add("show");
-  d.onclick = e => { if (e.target.closest(".x")) d.classList.remove("show"); if (e.target.closest("[data-g]")) { d.classList.remove("show"); openSheet([id], "ind", nm(p)); } if (e.target.closest("[data-t]")) { d.classList.remove("show"); A.pid = id; go("tracker"); } };
+  d.onclick = e => { const bb = e.target.closest("[data-bk]"); if (bb && !bb.disabled) { d.classList.remove("show"); const k = bb.dataset.bk; openBook(id, k, k === "m" && !p.lv?.r?.on ? "memo" : k === "m" && !hasM ? "recit" : undefined); return; }
+    if (e.target.closest(".x")) d.classList.remove("show"); if (e.target.closest("[data-g]")) { d.classList.remove("show"); openSheet([id], "ind", nm(p)); } if (e.target.closest("[data-t]")) { d.classList.remove("show"); A.pid = id; go("tracker"); } };
 }
 addEventListener("keydown", e => { if (e.key === "Escape") { $("#detail").classList.remove("show"); closeSheet(); } });
 
