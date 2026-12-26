@@ -1222,6 +1222,45 @@ function surahOpts(sel) { return N.SURAH.map((s, i) => `<option value="${i + 1}"
 function numOpts(n, sel, from = 1) { let o = ""; for (let i = from; i <= n; i++) o += `<option ${sel == i ? "selected" : ""}>${i}</option>`; return o; }
 function qOpts(sel) { return SET().qaidah.map(q => `<option value="${q.n}" ${sel == q.n ? "selected" : ""}>${q.n}. ${esc(q.t)}</option>`).join(""); }
 function pupilList() { return `<div class="plist">${pupils().map(p => `<button data-p="${esc(p.id)}" class="${p.id === A.pid ? "on" : ""}">${R.fruit(p.fruit)}<span>${esc(nm(p))}</span></button>`).join("")}</div>`; }
+// ---------- marking a pupil's book: their Qaaidah, Bridge or Qur'an opened from SchoolTilaawah in a frame ----------
+// The book page (SchoolTilaawah's mark.js) sends back the mistakes, passes and next target; they are kept on the pupil
+// (mk, tg, tests, comments) and go to their SchoolTilaawah record with their passes, so they see them at home.
+const ST_URL = "https://zax1972-rgb.github.io/tilaawah-web/";
+function openBook(id, book) {
+  const p = A.P[id]; if (!p) return; const R = window.TILAAWAH_READING; if (!R?.psOf) return toast("SchoolTilaawah isn't ready yet – try again in a moment.");
+  const ps = R.psOf(p), last = ty => [...(p.tests || [])].filter(t => !t.ab && (Array.isArray(ty) ? ty.includes(t.ty) : t.ty === ty)).sort((a, b) => (a.at || 0) - (b.at || 0) || (a.d < b.d ? -1 : 1)).pop();
+  const lq = last("qaidah"), lm = last(["recit", "memo"]), lb = last("bridge");
+  const data = { book, name: nm(p), by: by(), gmax: gmax(yearP(p)), comments: SET().comments, ps, mk: p.mk || {}, at: lm ? { s: lm.s, a: lm.b || 1 } : null };
+  try { sessionStorage.setItem("fd.mark", JSON.stringify(data)); sessionStorage.removeItem("fd.markPage"); } catch (e) { }
+  const src = ST_URL + (book === "q" ? "qaaidah/index.html?fdmark=1" + (lq?.pg ? "#p" + lq.pg : "") : book === "b" ? "bridge/index.html?fdmark=1" : "index.html?fdmark=1&quran");
+  let ov = $("#bkOv"); if (ov) ov.remove();
+  ov = document.createElement("div"); ov.id = "bkOv"; ov.style.cssText = "position:fixed;inset:0;z-index:9999;background:#0b1a2b;display:flex;flex-direction:column";
+  ov.innerHTML = `<div style="display:flex;align-items:center;gap:10px;padding:6px 10px;color:#fff;font-weight:700"><span style="flex:1">Marking ${esc(nm(p))}'s ${book === "q" ? "Qaaidah" : book === "b" ? "Bridge to Qur'an" : "Qur'an"}</span><button class="btn sm" id="bkX">✕ Close</button></div><iframe id="bkF" title="Pupil's book" allow="autoplay" style="flex:1;border:0;width:100%;background:#fff"></iframe>`;
+  document.body.appendChild(ov); const fr = $("#bkF"); fr.src = src;
+  const close = () => { removeEventListener("message", onMsg); ov.remove(); setTimeout(renderTracker, 60); };
+  $("#bkX").onclick = close;
+  function onMsg(e) {
+    if (e.source !== fr.contentWindow || !e.data) return;
+    if (e.data.fdmReq) return fr.contentWindow.postMessage({ fdmData: data }, "*");   // SchoolTilaawah on another address
+    const m = e.data.fdm; if (!m) return;
+    if (m.type === "close") return close();
+    if (m.type === "mk") mutate(id, d => { d.mk = d.mk || {}; d.mk[m.book] = (m.keys || []).map(String).slice(0, 3000); });
+    if (m.type === "tg") mutate(id, d => { d.tg = d.tg || {}; if (m.tg) d.tg[m.book] = m.tg; else delete d.tg[m.book]; });
+    if (m.type === "pass") {
+      const P = m.pass || {}, g = Math.max(0, Math.min(gmax(yearP(A.P[id])), +m.g || 0)), dt = /^\d{4}-\d\d-\d\d$/.test(m.d || "") ? m.d : today();
+      let t = null;
+      if (m.book === "q" && P.pg) { t = { ty: "qaidah", d: dt, g, pg: +P.pg, bx: +P.bx || 0 }; mutate(id, d => { d.lv = d.lv || {}; d.lv.q = { ...(d.lv.q || {}), on: true, pg: t.pg, bx: t.bx }; }); }
+      if (m.book === "b" && P.lv) { t = { ty: "bridge", d: dt, g, lv: String(P.lv) }; mutate(id, d => { d.lv = d.lv || {}; d.lv.b = { ...(d.lv.b || {}), on: true, l: t.lv }; }); }
+      if (m.book === "m" && P.s && P.b) t = { ty: P.ty === "memo" ? "memo" : "recit", d: dt, g, s: +P.s, a: +P.a || 1, b: +P.b };
+      if (!t) return;
+      addTest(id, t); SND.good();
+      if (m.c) mutate(id, d => { d.cm = d.cm || []; d.cm.push({ i: uid(), t: Date.now() + 5, x: String(m.c).slice(0, 600), by: by() }); });
+      toast("Pass saved – " + nm(A.P[id]) + " will see the stamp.");
+      setTimeout(() => { try { const ps2 = window.TILAAWAH_READING.psOf(A.P[id]); data.ps = ps2; fr.contentWindow.postMessage({ fdmPs: ps2 }, "*"); } catch (x) { } }, 400);
+    }
+  }
+  addEventListener("message", onMsg);
+}
 function renderTracker() {
   const list = pupils(); if (!A.pid || !A.P[A.pid]) A.pid = list[0]?.id;
   const p = A.P[A.pid];
@@ -1266,6 +1305,8 @@ function trackerBody(p) {
    <div class="surahs">${N.ORDER.map(s => `<button data-su="${s}" class="${(p.known || []).includes(s) ? "k" : m[s] ? "p" : ""}">${s}. ${esc(N.SURAH[s - 1][0])}${m[s] && !(p.known || []).includes(s) ? ` <small>${m[s]}/${N.SURAH[s - 1][2]}</small>` : ""}</button>`).join("")}</div></div>
   <div class="card" style="margin-top:14px"><div class="row"><h3 class="grow" style="margin:0">Revision plan</h3>${p.hifz ? "" : `<label class="sw" title="How many days the revision is spread over. SchoolTilaawah follows this too.">Days <select id="r14">${Array.from({ length: 12 }, (_, i) => i + 3).map(n => `<option value="${n}"${n === revDays(p) ? " selected" : ""}>${n} days</option>`).join("")}</select></label>`}<label class="sw" title="For hifdth students: new juz every day, last juz a quarter a day, old hifdh ¼, ½ or a whole juz a day"><input type="checkbox" id="rhz" ${p.hifz ? "checked" : ""}> Hifdth mode</label><button class="btn sm" id="rpdf">⬇ PDF</button></div>
    ${p.hifz ? hifzHTML(p) : plainRev(rv)}</div>
+  <div class="card" style="margin-top:14px"><h3 style="margin:0 0 4px">📖 Mark in ${esc(p.first)}'s book</h3><p class="muted" style="margin:0 0 8px">Open their Qaaidah, Bridge or Qur'an as they see it in SchoolTilaawah: mark mistakes, passes and the next target, with a comment. They see all of it when they open the book at home.</p>
+   <div class="row" style="gap:8px;flex-wrap:wrap"><button class="btn" data-bk="q">📘 Qaaidah</button><button class="btn" data-bk="b">🌉 Bridge to Qur'an</button><button class="btn" data-bk="m">📗 Qur'an</button>${(() => { const n = Object.values(p.mk || {}).reduce((a, x) => a + (x || []).length, 0); return n ? `<span class="muted" style="align-self:center">${n} mistake${n === 1 ? "" : "s"} marked</span>` : ""; })()}</div></div>
   <div class="grid2" style="margin-top:14px">
    <div class="card"><h3>Teacher comments</h3><div class="row" style="gap:4px;margin-bottom:6px">${S.comments.map((c, i) => `<button class="btn sm" data-qc="${i}">${esc(c.length > 34 ? c.slice(0, 32) + "…" : c)}</button>`).join("")}</div>
     <div class="row"><input type="text" id="cmt" class="grow" placeholder="Write a comment"><button class="btn p" id="cadd">Add</button></div>
@@ -1369,6 +1410,7 @@ function wireTracker(p) {
     mutate(id, d => { d.known = d.known || []; const on = all.every(x => d.known.includes(x)); d.known = on ? d.known.filter(x => !all.includes(x)) : [...new Set([...d.known, ...all])]; }); setTimeout(renderTracker, 60); };
   $(".surahs").onclick = e => { const b = e.target.closest("[data-su]"); if (!b) return; const s = +b.dataset.su; mutate(id, d => { d.known = d.known || []; d.known = d.known.includes(s) ? d.known.filter(x => x !== s) : [...d.known, s]; }); setTimeout(renderTracker, 60); };
   const addC = (field, x) => { if (!x.trim()) return; mutate(id, d => { d[field] = d[field] || []; d[field].push({ i: uid(), t: Date.now(), x: x.trim().slice(0, 600), by: by() }); }); setTimeout(renderTracker, 60); };
+  $$("[data-bk]").forEach(b => b.onclick = () => openBook(id, b.dataset.bk));
   $("#cadd").onclick = () => addC("cm", $("#cmt").value); $("#pcadd").onclick = () => addC("pcm", $("#pcmt").value);
   $("#tp").addEventListener("click", async e => {
     const q = e.target.closest("[data-qc]"); if (q) return addC("cm", S.comments[+q.dataset.qc]);

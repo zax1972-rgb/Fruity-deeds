@@ -603,7 +603,7 @@
         const nw = H.nw ? tag(H.nw.items, `New juz · Juz ${H.nw.j}`) : [];
         if (H.nw || H.lq.length || H.op.length) rv = { h: 1, d: H.days.map((d) => [...nw, ...(d.last ? tag(d.last.items, `Last juz · Juz ${d.last.j}${app.partName(4, d.last.i)}`) : []), ...(d.old ? tag(d.old.items, `Old hifdh · Juz ${d.old.j}${app.partName(d.old.k, d.old.i)}`) : [])]) };
       } else { const R = app.revision ? app.revision(p, app.revDays ? app.revDays(p) : (p.rev14 ? 14 : 7)) : null; if (R && R.days && R.days.length && R.total) rv = { d: R.days.map((d) => d.items.map((it) => [it.s, it.a, it.b])) }; } } catch (e) { }
-    return { t, mt, rt, sd, rv, qd: !!(p.lv && p.lv.q && p.lv.q.on), ...(p.tj && (p.tjr || []).length ? { tj: p.tjr } : {}) };   // tj: the tajweed rules this pupil has been given to practise   // qd: the Qaaidah is switched on (unlocks the Qaaidah games)
+    return { t, mt, rt, sd, rv, ...(p.mk && Object.keys(p.mk).length ? { mk: p.mk } : {}), ...(p.tg && Object.keys(p.tg).length ? { tg: p.tg } : {}), qd: !!(p.lv && p.lv.q && p.lv.q.on), ...(p.tj && (p.tjr || []).length ? { tj: p.tjr } : {}) };   // tj: the tajweed rules this pupil has been given to practise   // qd: the Qaaidah is switched on (unlocks the Qaaidah games)
   }
   async function psMap(force) {   // tracker pupil → their SchoolTilaawah record
     const m = jget(PMK); if (!force && m.at && Date.now() - m.at < DAY) return m.v || {};
