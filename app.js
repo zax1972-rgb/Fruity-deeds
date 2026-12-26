@@ -838,12 +838,13 @@ function openDetail(id) {
   const d = $("#detail");
   d.innerHTML = `<div class="big"><div class="wx w-${wxOf(v)}"></div><div class="fz">${R.fruit(p.fruit)}</div><div class="nmb">${esc(nm(p))}</div><button class="x" aria-label="Close">✕</button></div>
   <div class="stats"><h2>${esc(nm(p))}</h2><div class="muted">${esc(R.BY[p.fruit]?.n || "")} · ${esc(cls()?.name || "")} · ${WXN[wxOf(v)]} · ${lvlName} frame</div>
+  <div class="row" style="margin:10px 0 4px;gap:8px;flex-wrap:wrap"><button class="btn p" data-t="1">📈 Their tracker &amp; profile</button><button class="btn" data-g="1">⭐ Give points</button></div>
   <div class="kpis"><div class="kpi"><b class="${v < 0 ? "neg" : ""}">${v}</b><span>points (${ord(ri.pos)} of ${ri.n})</span></div><div class="kpi"><b>${qPct(p).toFixed(1)}%</b><span>of the Qur'an memorised</span></div>
   <div class="kpi"><b>${readThisWeek(p) ? "Yes" : "Not yet"}</b><span>read this week</span></div><div class="kpi"><b>${weeksUnread(p)}</b><span>weeks not read</span></div>
   <div class="kpi"><b style="color:#1faa59">+${posN}</b><span>positive points</span></div><div class="kpi"><b style="color:#e53935">${negN ? "−" + negN : 0}</b><span>negative points</span></div></div>
   <p><b>Qaaidah:</b> ${esc(q)}<br><b>Bridge:</b> ${p.lv?.b?.on ? esc(p.lv.b.l || "") : "—"}<br><b>Recitation:</b> ${p.lv?.r?.on ? esc(p.lv.r.l || "") : "—"}<br>${tg ? `<b>Target this week:</b> ${esc(N.SURAH[tg.s - 1][0])} verse ${tg.v}` : ""}</p>
   <h3>Recent points</h3><div class="log">${L.slice(-12).reverse().map(l => `<div class="row" style="gap:6px"><span>${esc(l.e || "")}</span><span class="grow">${esc(l.r)}<br><span class="by">${whoPts(l)}</span></span><b class="${l.v < 0 ? "neg" : ""}">${l.v > 0 ? "+" : ""}${l.v}</b></div>`).join("") || `<span class="muted">No points yet.</span>`}</div>
-  <div class="row" style="margin-top:12px"><button class="btn p" data-g="1">Give points</button><button class="btn" data-t="1">Open in tracker</button></div></div>`;
+</div>`;
   d.classList.add("show");
   d.onclick = e => { if (e.target.closest(".x")) d.classList.remove("show"); if (e.target.closest("[data-g]")) { d.classList.remove("show"); openSheet([id], "ind", nm(p)); } if (e.target.closest("[data-t]")) { d.classList.remove("show"); A.pid = id; go("tracker"); } };
 }
