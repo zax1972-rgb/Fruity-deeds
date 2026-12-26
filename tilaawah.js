@@ -73,7 +73,12 @@
     return SCH.v;
   }
 
+  let RPC = null;
   async function readPupils(all) {
+    if (RPC && RPC.all === !!all && Date.now() - RPC.at < 120000) return RPC.v.map((x) => ({ ...x }));   // read in the last 2 minutes: use that
+    const v = await readPupils0(all); RPC = { all: !!all, at: Date.now(), v }; return v.map((x) => ({ ...x }));
+  }
+  async function readPupils0(all) {
     // the Ex-Students group is left out of the reading approval
     const cls = (await findSchool()).classes.filter((c) => all || !/^\s*ex[\s-]*(students?|pupils?)\b/i.test(c.name || '')), out = [];
     await Promise.all(cls.map(async (c) => {
@@ -611,11 +616,14 @@
     const m = jget(PMK); if (!force && m.at && Date.now() - m.at < DAY) return m.v || {};
     // a pupil can have more than one record (imported + typed/joined): send to every one that is theirs — by import id, by
     // the link made in the reading-approval box, or by name (the same matching that box uses)
-    const sts = await readPupils(true), tps = (await A().db.collection('pupils').get()).docs.map((d) => ({ id: d.id, ...d.data() })); matchAll(sts, tps);
+    const sts = await readPupils(true), tps = await fdPupils(); matchAll(sts, tps);
     const v = {}, add = (id, src) => { const l = v[id] || (v[id] = []); if (!l.includes(src)) l.push(src); };
     for (const st of sts) { if (st.fd) add(st.fd, st.src); if (st.tp) add(st.tp.id, st.src); }
     jset(PMK, { at: Date.now(), v }); return v;
   }
+  // every tracker pupil, read at most once in 2 minutes
+  let FPC = null;
+  async function fdPupils() { if (FPC && Date.now() - FPC.at < 120000) return FPC.v.map((x) => ({ ...x })); const v = (await A().db.collection('pupils').get()).docs.map((d) => ({ id: d.id, ...d.data() })); FPC = { at: Date.now(), v }; return v.map((x) => ({ ...x })); }
   let psBusy = false;
   let psErr = '';
   async function psPush(pids, force) {   // send the passes that changed since last time
@@ -627,7 +635,7 @@
       if (pids && pids.some((id) => !map[id]) && Date.now() - (jget(PMK).at || 0) > 36e5) map = await psMap(true);
       const sent = jget(PSK), app = A();
       const ps = pids ? (await Promise.all(pids.map((id) => app.db.collection('pupils').doc(id).get()))).filter((d) => d.exists).map((d) => ({ id: d.id, ...d.data() }))
-        : (await app.db.collection('pupils').get()).docs.map((d) => ({ id: d.id, ...d.data() }));
+        : await fdPupils();
       for (const p of ps) {
         const srcs = [].concat(map[p.id] || []); if (!srcs.length) continue;
         const o = psOf(p), body = JSON.stringify(o) + srcs.join(); if (!force && sent[p.id] === body) continue;
@@ -649,14 +657,15 @@
     app.mutate = function (pid, fn, ...rest) { const r = orig.call(this, pid, fn, ...rest); changed(pid); return r; };
   }
   setInterval(() => { psHook(); const app = A(); if (!S?.rt && app?.me && !app.parent && app.db && !psFirst && /teacher|owner|admin/.test(app.role || 'teacher')) { psFirst = true; app.toast?.('To send stamps and passes to SchoolTilaawah, press the 📖 Tilaawah button and sign in.', 8000); }
-    if (S?.rt && app?.me && !app.parent && app.db && (!psFirst || Date.now() - (+localStorage.getItem('fd.psAll2') || 0) > DAY / 4)) { psFirst = true; localStorage.setItem('fd.psAll2', Date.now()); psMap(true).then(() => psPush(null)).then(() => learnAward().catch(() => { })).then(() => { if (psErr) app.toast('Stamps could not be sent to SchoolTilaawah: ' + psErr + ' — press the 📖 button, then "Send stamps & passes".', 8000); }).catch((er) => app.toast('Stamps could not be sent to SchoolTilaawah: ' + er.message, 8000)); } }, 20000);
+    // everyone's stamps (and the Arabic points) are sent once a day, from an owner or admin device only: each run reads every pupil in both databases
+    if (S?.rt && app?.me && !app.parent && app.db && app.owner && Date.now() - (+localStorage.getItem('fd.psAll2') || 0) > DAY) { psFirst = true; localStorage.setItem('fd.psAll2', Date.now()); psMap(true).then(() => psPush(null)).then(() => learnAward().catch(() => { })).then(() => { if (psErr) app.toast('Stamps could not be sent to SchoolTilaawah: ' + psErr + ' — press the 📖 button, then "Send stamps & passes".', 8000); }).catch((er) => app.toast('Stamps could not be sent to SchoolTilaawah: ' + er.message, 8000)); } }, 20000);
   let psFirst = false;
   // ---------- Arabic and Islamic Studies in SchoolTilaawah ----------
   // Points pupils earn for right answers there are added here (once each: what has been added is kept on the pupil, per
   // SchoolTilaawah record), and each pupil's time in every part of the app is kept for the student report.
   async function learnAward() {
     const app = A(); if (!app?.db) return;
-    const sts = await readPupils(true), tps = (await app.db.collection('pupils').get()).docs.map((d) => ({ id: d.id, ...d.data() })); matchAll(sts, tps);
+    const sts = await readPupils(true), tps = await fdPupils(); matchAll(sts, tps);
     for (const st of sts) {
       const tp = st.tp; if (!tp || (!st.lq && !st.tm)) continue;
       const tmNew = st.tm ? JSON.stringify(st.tm) : null, lqNew = st.lq && st.lq.s ? JSON.stringify(st.lq.s) : null, tpNew = st.lq ? JSON.stringify({ bs: st.lq.bs || {}, ps: st.lq.ps || [] }) : null, duNew = st.lq && st.lq.d ? JSON.stringify(st.lq.d) : null, tjNew = st.lq && st.lq.j && Object.keys(st.lq.j).length ? JSON.stringify(st.lq.j) : null;
