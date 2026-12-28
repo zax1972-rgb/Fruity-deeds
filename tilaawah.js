@@ -738,13 +738,21 @@
       const k = out.find((k) => ok(k) && k.tc === p.cid) || out.find((k) => ok(k) && norm(k.n) === full); if (k) { used.add(k); map[p.id] = k; } }
     return map;
   }
-  async function famPush(groups, map) {   // groups: arrays of tracker pupil ids; everyone else who had a family list gets it cleared
-    const want = {}; for (const g of groups) { const ks = g.map((id) => map[id]).filter(Boolean); for (const k of ks) want[k.c + '/' + k.s] = JSON.stringify(ks.filter((x) => x !== k).map((x) => ({ c: x.c, s: x.s, n: x.n, cn: x.cn }))); }
+  async function famPush(groups, map, tch) {   // groups: arrays of tracker pupil ids (and 't:<uid>' for teachers, details in tch); everyone else who had a family list gets it cleared
+    tch = tch || {}; const want = {}, tWant = {};
+    for (const g of groups) { const ks = g.map((id) => map[id]).filter(Boolean), ts = g.filter((id) => String(id).startsWith('t:') && tch[id] && tch[id].e).map((id) => tch[id]);
+      const kE = (x) => ({ c: x.c, s: x.s, n: x.n, cn: x.cn }), tE = (t) => ({ t: 1, e: String(t.e).toLowerCase(), n: t.n || '' });
+      for (const k of ks) want[k.c + '/' + k.s] = JSON.stringify([...ks.filter((x) => x !== k).map(kE), ...ts.map(tE)]);
+      for (const t of ts) tWant[String(t.e).toLowerCase()] = JSON.stringify([...ks.map(kE), ...ts.filter((x) => x !== t).map(tE)]); }
+    let tBad = 0;   // teachers: on their SchoolTilaawah /staff record (found by email), so their own device shows the swap button too
+    try { const staff = await list('/staff');
+      for (const st of staff) { const e = String(st.email || '').toLowerCase(), v = tWant[e] != null ? tWant[e] : (st.fam ? '' : null); if (v == null || st.fam === v) continue;
+        try { await fs('PATCH', `/staff/${st.id}`, { fields: { fam: { stringValue: v } } }, '?updateMask.fieldPaths=fam&currentDocument.exists=true'); } catch (e) { tBad++; } } } catch (e) { if (Object.keys(tWant).length) tBad++; }
     for (const k of Object.values(map)) if (k.fam && !want[k.c + '/' + k.s]) want[k.c + '/' + k.s] = '';
     let n = 0, bad = 0;
     for (const [src, v] of Object.entries(want)) { const k = Object.values(map).find((x) => x.c + '/' + x.s === src); if (k && k.fam === v) continue;
       try { await fs('PATCH', `/classes/${src.replace('/', '/students/')}`, { fields: { fam: { stringValue: v } } }, '?updateMask.fieldPaths=fam&currentDocument.exists=true'); if (k) k.fam = v; n++; } catch (e) { bad++; } }
-    return { n, bad };
+    return { n, bad, tBad };
   }
   const pinPath = (k) => `/classes/${k.c}/students/${k.s}/pin/p`;
   async function pinGet(k) { try { return obj(await fs('GET', pinPath(k))).pin || ''; } catch (e) { if (e.code === 404) return ''; throw e; } }
