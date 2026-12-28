@@ -1,4 +1,4 @@
-/* SchoolTilaawah reading time → Fruitful Deeds points (20 points an hour), after a teacher approves them.
+/* SchoolTilaawah reading time → Fruitful Deeds points (10 points an hour), after a teacher approves them.
    The pupils' reading minutes come from the SchoolTilaawah database (Firebase project "quraan-school"), read with
    the teacher's own SchoolTilaawah sign-in. What has been approved is kept on each tracker pupil (d.tl), so nothing
    is counted twice. SchoolTilaawah keeps each pupil's minutes for this week and last week, so approve at least
@@ -7,7 +7,7 @@
   const TL = { apiKey: 'AIzaSyACA9-sHeoHBYZDbCh-N-KBWXtj0RQECxg', projectId: 'quraan-school', school: 'Noor Ul Islam Primary School' };
   const AUTH = 'https://identitytoolkit.googleapis.com/v1', TOK = 'https://securetoken.googleapis.com/v1', FS = 'https://firestore.googleapis.com/v1';
   const DOCS = () => `${FS}/projects/${TL.projectId}/databases/(default)/documents`;
-  const PTS_HR = 20, MIN_PER_PT = 60 / PTS_HR;   // 20 points an hour = 1 point for every 3 minutes
+  const PTS_HR = 10, MIN_PER_PT = 60 / PTS_HR;   // 10 points an hour = 1 point for every 6 minutes (was 20 an hour until 28 Dec 2026)
   const KEY = 'fd.tilaawah';
   const A = () => window.APP;
   const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
@@ -124,7 +124,7 @@
 
   async function approve(st, give) {
     const app = A(), tp = st.tp; if (!tp) return;
-    const mins = pendingOf(st, tp), pts = give ? Math.floor(mins / MIN_PER_PT) : 0, use = give ? pts * MIN_PER_PT : mins;   // leftover minutes (under 3) wait for next time
+    const mins = pendingOf(st, tp), pts = give ? Math.floor(mins / MIN_PER_PT) : 0, use = give ? pts * MIN_PER_PT : mins;   // leftover minutes (under 6) wait for next time
     const weeks = Object.keys(st.wk).sort(), sp = splitOf(st, tp);
     // the points are given separately for the Qaaidah, the Bridge and the Qur'an, so the pupil's record shows what they read
     const pq = give ? Math.floor(sp.qd / MIN_PER_PT) : 0, pb = give ? Math.floor(sp.br / MIN_PER_PT) : 0, pr = pts - pq - pb;
@@ -171,11 +171,13 @@
   const DUA_PTS = 3, GAME_PER = 5, duaN = (lq) => Object.keys((lq && lq.d) || {}).length, gameN = (lq) => Math.floor((((lq && lq.g) || {}).p || 0) / GAME_PER), lqAll = (lq) => ((lq && lq.p) || 0) + DUA_PTS * duaN(lq);
   // approvals made before this change counted the Qur'an games in the total, so take them off that saved total once
   const baseOf = (tp, st) => { const b = (tp.lqA || {})[st.src] || 0; return (tp.lqV || {})[st.src] ? b : Math.max(0, b - gameN(st.lq)); };
-  const quizOf = (st, tp) => tp ? Math.max(0, lqAll(st.lq) - baseOf(tp, st)) : 0;
+  // from 28 Dec 2026 these are worth half: every 2 right answers make 1 point, and a duaa passed 1½ (the raw totals are kept, so nothing is lost to rounding)
+  const LQ_RATE = 0.5, lqWorth = (raw) => Math.floor(raw * LQ_RATE);
+  const quizOf = (st, tp) => tp ? Math.max(0, lqWorth(lqAll(st.lq)) - lqWorth(baseOf(tp, st))) : 0;
   async function approveQuiz(st, give) {
     const app = A(), tp = st.tp; if (!tp) return 0; const now = lqAll(st.lq);
-    let a = 0; await app.mutate(tp.id, (d) => { d.lqA = d.lqA || {}; d.lqV = d.lqV || {}; a = Math.max(0, now - baseOf(d, st)); d.lqA[st.src] = now; d.lqV[st.src] = 1;
-      if (give && a > 0) { d.log = d.log || []; const s2 = (st.lq && st.lq.s) || {}; d.log.push({ i: nid(), t: Date.now(), v: a, r: duaN(st.lq) ? `Arabic, Islamic Studies and duaas in SchoolTilaawah (+${a})` : `Arabic & Islamic Studies in SchoolTilaawah (${a} right answer${a === 1 ? '' : 's'})`, e: '📚', k: 'ind', by: app.me?.name || 'Teacher' }); } });
+    let a = 0; await app.mutate(tp.id, (d) => { d.lqA = d.lqA || {}; d.lqV = d.lqV || {}; a = Math.max(0, lqWorth(now) - lqWorth(baseOf(d, st))); d.lqA[st.src] = now; d.lqV[st.src] = 1;
+      if (give && a > 0) { d.log = d.log || []; const s2 = (st.lq && st.lq.s) || {}; d.log.push({ i: nid(), t: Date.now(), v: a, r: duaN(st.lq) ? `Arabic, Islamic Studies and duaas in SchoolTilaawah (+${a})` : `Arabic & Islamic Studies in SchoolTilaawah (+${a})`, e: '📚', k: 'ind', by: app.me?.name || 'Teacher' }); } });
     tp.lqA = { ...(tp.lqA || {}), [st.src]: now }; tp.lqV = { ...(tp.lqV || {}), [st.src]: 1 }; return give ? a : 0;
   }
   async function open() {
@@ -197,11 +199,11 @@
         return `<tr data-i="${i}"><td><b>${esc(st.name)}</b><br><span class="muted">${esc(st.cls)}</span></td>
           <td>${m ? `<b>${hm(m)}</b>${splitTxt(sp)}` : '<span class="muted">nothing new</span>'}</td><td><b style="color:#1faa59">${pts ? '+' + pts : ''}</b></td><td>${q ? `<b style="color:#7b2fbe">+${q}</b><br><span class="muted">${(() => { const S2 = (st.lq && st.lq.s) || {}; return `🔤 ${(S2.ar || {}).p || 0} · 🕌 ${(S2.is || {}).p || 0}${duaN(st.lq) ? ` · 🤲 ${duaN(st.lq)} duaa${duaN(st.lq) === 1 ? '' : 's'}` : ''} in all`; })()}</span>` : ''}</td>
           <td><select data-l="${i}" style="max-width:190px">${opts(st)}</select>${st.tp && !st.linked ? '<br><span class="muted">matched by name</span>' : ''}</td>
-          <td style="white-space:nowrap">${st.tp && (m || q) ? `<button class="btn sm p" data-ok="${i}"${pts || q ? '' : ' disabled title="Under 3 minutes: it waits for more reading"'}>Approve</button> <button class="btn sm r" data-no="${i}">Don't approve</button>` : ''}</td></tr>`;
+          <td style="white-space:nowrap">${st.tp && (m || q) ? `<button class="btn sm p" data-ok="${i}"${pts || q ? '' : ' disabled title="Under 6 minutes: it waits for more reading"'}>Approve</button> <button class="btn sm r" data-no="${i}">Don't approve</button>` : ''}</td></tr>`;
       }).join('') || `<tr><td colspan="6" class="muted">No reading or quiz points waiting for approval.</td></tr>`;
     };
     await app.dialog(`<h2>📖 Reading in SchoolTilaawah</h2>
-      <p class="muted">Time read in the SchoolTilaawah app since it was last approved: the Qur'an, the Audio Qaaidah and the Bridge to Quraan together, with the Qaaidah and Bridge shown underneath. One approval covers all of a pupil's reading. Every hour is worth ${PTS_HR} points (1 point for every 3 minutes). Arabic and Islamic Studies points (one for each right answer) also wait here for your approval. Approve, or don't approve, each pupil's time. SchoolTilaawah keeps the last two weeks, so approve at least once a fortnight.</p>
+      <p class="muted">Time read in the SchoolTilaawah app since it was last approved: the Qur'an, the Audio Qaaidah and the Bridge to Quraan together, with the Qaaidah and Bridge shown underneath. One approval covers all of a pupil's reading. Every hour is worth ${PTS_HR} points (1 point for every 6 minutes). Arabic and Islamic Studies points (1 point for every 2 right answers, and 1½ for each duaa passed) also wait here for your approval. Approve, or don't approve, each pupil's time. SchoolTilaawah keeps the last two weeks, so approve at least once a fortnight.</p>
       <div class="row" style="gap:8px;margin-bottom:8px"><button class="btn sm p" id="tlAll">Approve everyone shown</button><button class="btn sm" id="tlTp" title="Release Arabic and Islamic Studies topics and duaas to a class">📚 Topics and duaas</button><button class="btn sm" id="tlPs" title="Send every pupil's passes, comments and stamps to SchoolTilaawah now">📤 Send stamps & passes</button><label class="sw"><input type="checkbox" id="tlShow"> Show pupils with nothing new</label><span class="grow"></span><span class="muted">${esc(S?.email || '')}</span> <button class="btn sm" id="tlOut">Sign out of SchoolTilaawah</button></div>
       <div style="max-height:60vh;overflow:auto"><table class="stack"><thead><tr><th>SchoolTilaawah pupil</th><th>Time read</th><th>Points</th><th title="Arabic and Islamic Studies points (one for each right answer) since the last approval">Arabic & IS</th><th>Fruitful Deeds pupil</th><th></th></tr></thead><tbody id="tlRows">${rows()}</tbody></table></div>
       <div class="row" style="margin-top:12px"><button class="btn" data-v="x">Close</button></div>`, (d, close) => {

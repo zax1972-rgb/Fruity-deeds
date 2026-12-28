@@ -518,7 +518,7 @@ async function fillLogons() {
   const box = $("#logons"); if (!box) return;
   const staff = (A.teachers || []).filter(t => ["owner", "admin", "teacher"].includes(t.role));
   const recs = await Promise.all(staff.map(async t => { try { const g = await A.db.doc("cfg/login-" + t.uid).get(); return { t, r: g.exists ? g.data() : null }; } catch (e) { return { t, r: null }; } }));
-  if (!$("#logons")) return;
+  if (!box.isConnected) return;
   recs.sort((a, b) => ((b.r && b.r.last) || 0) - ((a.r && a.r.last) || 0) || (a.t.name || "").localeCompare(b.t.name || ""));
   const wk = Date.now() - 7 * 864e5, roleTxt = { owner: "owner", admin: "admin", teacher: "teacher" };
   const all = []; recs.forEach(({ t, r }) => (r && r.h || []).forEach(x => all.push({ ...x, nm: t.name || r.name || t.email })));
@@ -529,7 +529,7 @@ async function fillLogons() {
    <details style="margin-top:8px"><summary><b>Full log</b> (${all.length} visit${all.length === 1 ? "" : "s"})</summary>
     <table class="logt" style="margin-top:6px"><tbody>${all.slice(0, 200).map(x => `<tr><td>${esc(whenTxt(x.t))}</td><td><b>${esc(x.nm)}</b></td><td class="muted">${esc(x.d || "")}</td></tr>`).join("") || `<tr><td class="muted">No log-ins recorded yet.</td></tr>`}</tbody></table></details>
    <button class="btn sm" id="logref" style="margin-top:8px">↻ Refresh</button>`;
-  $("#logref").onclick = () => { box.innerHTML = `<h3>🕒 Teacher log-ins</h3><p class="muted">Loading…</p>`; fillLogons(); };
+  box.querySelector("#logref").onclick = () => { box.innerHTML = `<h3>🕒 Teacher log-ins</h3><p class="muted">Loading…</p>`; fillLogons(); };
 }
 function subscribeBrand() {
   A.db.doc("pub/brand").onSnapshot(s => { A.brand = s.exists ? s.data() : {}; paintBrand(); }, () => { });
@@ -1896,6 +1896,8 @@ function renderAdmin() {
    <div class="row"><input type="text" id="tn" placeholder="Name" class="grow"><input type="email" id="te" placeholder="Email" class="grow"><button class="btn p" id="tadd">＋ Add</button></div>
    <table style="margin-top:8px"><tbody>${A.teachers.filter(t => t.role === "teacher" || t.role === "admin").sort((a, b) => (a.role === "admin" ? 0 : 1) - (b.role === "admin" ? 0 : 1) || (a.name || "").localeCompare(b.name || "")).map(t => `<tr><td><b>${esc(t.name)}</b> ${t.role === "admin" ? `<span class="chip" style="background:#fff3c4;color:#7a5200">👑 Admin</span>` : ""}<br><span class="muted">${esc(t.email)}</span></td><td style="text-align:right;white-space:nowrap">${t.uid === A.me.id ? `<span class="muted">You</span>` : `<button class="btn sm" data-ta="${esc(t.uid)}">${t.role === "admin" ? "Make ordinary teacher" : "👑 Make admin"}</button> <button class="btn sm r" data-td="${esc(t.uid)}">Remove</button>`}</td></tr>`).join("") || `<tr><td class="muted">No teachers added yet.</td></tr>`}</tbody></table>
    <h3 style="margin-top:14px">Branding</h3><div class="row"><button class="btn sm" id="blogo">⬆ School logo</button><button class="btn sm" id="bbas">⬆ Basmalah calligraphy</button></div><p class="muted">The logo and calligraphy are turned white for the banner with the white box removed. ${b.logo ? "Logo uploaded ✓" : ""} ${b.bas ? "Basmalah uploaded ✓" : ""}</p></div>
+  ${A.isOwner ? `<div class="card" id="halfcard"><h3>⚖️ Halve points</h3><p class="muted">Halves the points pupils have <b>earned</b> since a date (points taken off stay as they are). You see every pupil's change before anything happens, and a safety backup is saved first.${A.set.halved ? ` <br><b>Last done:</b> ${esc(new Date(A.set.halved.at).toLocaleString("en-GB", { day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" }))}, for points since ${esc(new Date(A.set.halved.since).toLocaleDateString("en-GB", { day: "numeric", month: "long" }))}${A.set.halved.only ? " (SchoolTilaawah points only)" : ""}.` : ""}</p>
+   <div class="row"><label class="f" style="margin:0">Earned since<input type="date" id="hfrom" value="2026-12-18"></label><button class="btn o" id="hgo">⚖️ Choose and preview…</button>${A.set.halved ? `<button class="btn" id="hundo">↩ Put the points back</button>` : ""}</div></div>` : ""}
   <div class="card" id="logons"><h3>🕒 Teacher log-ins</h3><p class="muted">Loading…</p></div>
   <div class="card"><h3>Parents</h3><p class="muted">Each parent gets a login that shows only their own child. Parents use the web version of the tracker in any browser (see the setup guide for putting it online).</p>
    <label class="f">Web address of the parents' web version<input type="text" id="appurl" value="${esc(b.appUrl || "")}" placeholder="https://your-school-tracker.netlify.app"></label>
@@ -1909,7 +1911,7 @@ function renderAdmin() {
    <div class="scroll"><table style="margin-top:8px"><thead><tr><th>Year</th><th>Half-term</th><th>Memorise up to</th><th>Qaaidah page</th><th></th></tr></thead><tbody>${(S.targets || []).map((t, i) => `<tr><td><select data-ty="${i}">${YEARN.map((y, j) => `<option value="${j}" ${+t.yr === j ? "selected" : ""}>${y}</option>`).join("")}</select></td><td><select data-th="${i}">${numOpts(6, t.ht)}</select></td><td><select data-tm="${i}"><option value="">—</option>${surahOpts(t.memo)}</select></td><td><input type="number" data-tq="${i}" value="${esc(t.qp || "")}" min="1" max="51" style="width:80px"></td><td><button class="btn sm r" data-tdel="${i}" aria-label="Delete">✕</button></td></tr>`).join("")}</tbody></table></div><button class="btn sm" id="tgadd">＋ Add target</button></div>
   <div class="card"><h3>Master export and restore</h3><p class="muted">Saves every class, pupil, result, point, comment, teacher, group and setting into one file.</p><label class="sw"><input type="checkbox" id="xcred">Include parent logins</label>
    <div class="row" style="margin-top:8px"><button class="btn p" id="xall">⬇ Master export</button><button class="btn" id="rall">⬆ Restore from file</button></div></div></div>`;
-  wireAdmin(C); wireCeleb(); wireInst(); fillLogons(); { const r = $("#tlRec"); if (r) window.TILAAWAH_READING.recCard(r); const c = $("#tlAdm"); if (c && window.TILAAWAH_READING?.adminCard) window.TILAAWAH_READING.adminCard(c); }
+  wireAdmin(C); wireCeleb(); wireInst(); fillLogons(); { const g = $("#hgo"); if (g) g.onclick = () => halvePoints($("#hfrom").value); const u = $("#hundo"); if (u) u.onclick = unhalvePoints; } { const r = $("#tlRec"); if (r) window.TILAAWAH_READING.recCard(r); const c = $("#tlAdm"); if (c && window.TILAAWAH_READING?.adminCard) window.TILAAWAH_READING.adminCard(c); }
 }
 async function newPupil(cid, first, last, email, yr) {
   const used = new Set(Object.values(A.P).filter(p => p.cid === cid).map(p => p.fruit));
@@ -2068,6 +2070,45 @@ async function pickExportClasses(withCred) {
   const ids = cl.filter(c => r.form["c_" + c.id]).map(c => c.id);
   if (!ids.length) return toast("Tick at least one class.");
   masterExport(withCred, ids);
+}
+// ---- halve the points earned since a date: each entry keeps its original value in v0 so it can be put back
+const isOnlinePt = l => /SchoolTilaawah/i.test(l.r || "");
+async function everyPupil() { const out = []; for (const c of Object.values(A.classes)) for (const p of await classPupils(c.id)) out.push({ ...p, cid: p.cid || c.id }); return out; }
+function halfPlan(p, since, only) {
+  const from = Math.max(since, p.resetAt || 0), L = (p.log || []).map((l, i) => ({ l, i })).filter(({ l }) => l.t >= from && l.v > 0 && l.v0 == null && (!only || isOnlinePt(l)));
+  const sumE = L.reduce((a, { l }) => a + l.v, 0); if (!sumE) return null;
+  const want = Math.round(sumE / 2), nv = L.map(({ l }) => Math.floor(l.v / 2)); let left = want - nv.reduce((a, b) => a + b, 0);
+  L.map(({ l }, k) => ({ k, r: l.v / 2 - Math.floor(l.v / 2) })).sort((a, b) => b.r - a.r).forEach(({ k, r }) => { if (left > 0 && r > 0) { nv[k]++; left--; } });
+  return { idx: L.map(x => x.i), nv, before: sumE, after: want };
+}
+async function halvePoints(fromStr) {
+  const since = fromStr ? new Date(fromStr + "T00:00:00").getTime() : NaN; if (!since || isNaN(since)) return toast("Choose a date first.");
+  const q = await dialog(`<h2>⚖️ Halve points</h2><p>Which points earned since <b>${esc(new Date(since).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" }))}</b> should be halved?</p>
+    <label class="f">Points to halve<select name="w"><option value="all">All points earned (behaviour, tests, reading and SchoolTilaawah)</option><option value="on">Only points from SchoolTilaawah (reading time, Arabic, Islamic Studies and duaas)</option></select></label>
+    <div class="row" style="margin-top:12px"><button class="btn p" data-v="ok">Show me the changes</button><button class="btn" data-v="x">Cancel</button></div>`);
+  if (q.v !== "ok") return; const only = q.form.w === "on";
+  toast("Working out every pupil's points…", 4000);
+  let ps; try { ps = await everyPupil(); } catch (e) { return toast("Couldn't read the pupils: " + e.message, 5000); }
+  const plan = ps.map(p => ({ p, h: halfPlan(p, since, only) })).filter(x => x.h).sort((a, b) => (A.classes[a.p.cid]?.name || "").localeCompare(A.classes[b.p.cid]?.name || "") || nm(a.p).localeCompare(nm(b.p)));
+  if (!plan.length) return dialog(`<h2>Nothing to halve</h2><p>No pupil has earned ${only ? "SchoolTilaawah " : ""}points since then (points already halved aren't halved again).</p><div class="row"><button class="btn p" data-v="x">OK</button></div>`);
+  const tot = plan.reduce((a, x) => a + x.h.before - x.h.after, 0);
+  const r = await dialog(`<h2>⚖️ Halve ${only ? "SchoolTilaawah " : ""}points?</h2><p><b>${plan.length}</b> pupils, <b>${tot}</b> points taken off altogether. A safety backup is saved first, and <b>↩ Put the points back</b> undoes it.</p>
+    <div style="max-height:46vh;overflow:auto"><table class="logt"><thead><tr><th>Pupil</th><th>Class</th><th>Earned</th><th>Becomes</th><th>Total now → after</th></tr></thead><tbody>${plan.map(({ p, h }) => `<tr><td><b>${esc(nm(p))}</b></td><td class="muted">${esc(A.classes[p.cid]?.name || "")}</td><td>${h.before}</td><td>${h.after}</td><td>${pts(p)} → <b>${pts(p) - (h.before - h.after)}</b></td></tr>`).join("")}</tbody></table></div>
+    <div class="row" style="margin-top:12px"><button class="btn r" data-v="ok">Halve them</button><button class="btn" data-v="x">Cancel</button></div>`);
+  if (r.v !== "ok") return;
+  try { await masterExport(true); } catch (e) { if (!await sure("The safety backup couldn't be saved. Halve the points anyway?", "Halve anyway")) return; }
+  toast(`Halving ${plan.length} pupils' points…`, 6000);
+  for (const { p } of plan) await mutate(p.id, d => { const h = halfPlan(d, since, only); if (!h) return; h.idx.forEach((i, k) => { const l = d.log[i]; l.v0 = l.v; l.v = h.nv[k]; l.hv = 1; }); });
+  await setDoc("adm/settings", { ...A.set, halved: { at: Date.now(), since, only } });
+  toast(`Done: ${tot} points taken off ${plan.length} pupils.`, 6000); render();
+}
+async function unhalvePoints() {
+  if (!await sure("Put back every point that was halved? Pupils get their full points again.", "Put them back")) return;
+  let ps; try { ps = await everyPupil(); } catch (e) { return toast("Couldn't read the pupils: " + e.message, 5000); }
+  const hit = ps.filter(p => (p.log || []).some(l => l.hv)); let n = 0;
+  for (const p of hit) await mutate(p.id, d => (d.log || []).forEach(l => { if (l.hv) { n += l.v0 - l.v; l.v = l.v0; delete l.v0; delete l.hv; } }));
+  const st = { ...A.set }; delete st.halved; await setDoc("adm/settings", st);
+  toast(`Points put back for ${hit.length} pupils.`, 6000); render();
 }
 async function masterExport(withCred, only) {
   toast("Gathering everything…");
