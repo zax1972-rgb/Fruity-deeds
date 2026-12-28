@@ -726,5 +726,29 @@
     const d = obj(await fs('GET', `/schools/${c.sid}/classes/${c.id}`)); try { return d.rel ? JSON.parse(d.rel) : {}; } catch (e) { return {}; }
   }
   setInterval(button, 1500); addEventListener('load', () => setTimeout(button, 800));
-  window.TILAAWAH_READING = { signedIn: () => !!S?.rt, psStatus: () => ({ busy: psBusy, err: psErr }), learnRel, learnTopics: topics, learnAward, topicsBox, changed, psPush, psOf, open, classLeague, schoolLeague, adminCard, recCard, pruneLeague };
+  // ---- brothers and sisters (families confirmed in Fruitful Deeds): written to each SchoolTilaawah pupil as 'fam',
+  // which shows them the "Swap to my brother or sister" button. Also each pupil's secret number for the teacher.
+  async function famPupils() {   // every SchoolTilaawah pupil with the tracker pupil they belong to
+    const Sc = await findSchool(), tps = await trackerPupils(), out = [];
+    await Promise.all(Sc.classes.map(async (c) => { let ks = []; try { ks = await list(`/classes/${c.id}/students`); } catch (e) { return; }
+      const tc = trackerClassOf(c); for (const k of ks) if (!k.teacher) out.push({ c: c.id, s: k.id, n: k.name || '', cn: c.name || '', tc, fd: k.fd || (String(k.id).startsWith('F') ? String(k.id).slice(1) : ''), joined: !!(k.dev || k.devs), fam: k.fam || '' }); }));
+    const used = new Set(), map = {};
+    for (const p of tps) { const k = out.find((k) => !used.has(k) && k.fd === p.id); if (k) { used.add(k); map[p.id] = k; } }
+    for (const p of tps) { if (map[p.id]) continue; const full = norm(`${p.first} ${p.last}`), short = norm(fdNm(p)), ok = (k) => !used.has(k) && (norm(k.n) === full || norm(k.n) === short);
+      const k = out.find((k) => ok(k) && k.tc === p.cid) || out.find((k) => ok(k) && norm(k.n) === full); if (k) { used.add(k); map[p.id] = k; } }
+    return map;
+  }
+  async function famPush(groups, map) {   // groups: arrays of tracker pupil ids; everyone else who had a family list gets it cleared
+    const want = {}; for (const g of groups) { const ks = g.map((id) => map[id]).filter(Boolean); for (const k of ks) want[k.c + '/' + k.s] = JSON.stringify(ks.filter((x) => x !== k).map((x) => ({ c: x.c, s: x.s, n: x.n, cn: x.cn }))); }
+    for (const k of Object.values(map)) if (k.fam && !want[k.c + '/' + k.s]) want[k.c + '/' + k.s] = '';
+    let n = 0, bad = 0;
+    for (const [src, v] of Object.entries(want)) { const k = Object.values(map).find((x) => x.c + '/' + x.s === src); if (k && k.fam === v) continue;
+      try { await fs('PATCH', `/classes/${src.replace('/', '/students/')}`, { fields: { fam: { stringValue: v } } }, '?updateMask.fieldPaths=fam&currentDocument.exists=true'); if (k) k.fam = v; n++; } catch (e) { bad++; } }
+    return { n, bad };
+  }
+  const pinPath = (k) => `/classes/${k.c}/students/${k.s}/pin/p`;
+  async function pinGet(k) { try { return obj(await fs('GET', pinPath(k))).pin || ''; } catch (e) { if (e.code === 404) return ''; throw e; } }
+  async function pinSet(k, pin) { await fs('PATCH', pinPath(k), { fields: { pin: { stringValue: pin } } }, '?updateMask.fieldPaths=pin'); }
+  async function pinRemind(k) { await fs('PATCH', `/classes/${k.c}/students/${k.s}`, { fields: { pinRem: { integerValue: String(Date.now()) } } }, '?updateMask.fieldPaths=pinRem&currentDocument.exists=true'); }
+  window.TILAAWAH_READING = { famPupils, famPush, pinGet, pinSet, pinRemind, signedIn: () => !!S?.rt, psStatus: () => ({ busy: psBusy, err: psErr }), learnRel, learnTopics: topics, learnAward, topicsBox, changed, psPush, psOf, open, classLeague, schoolLeague, adminCard, recCard, pruneLeague };
 })();

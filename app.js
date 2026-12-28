@@ -1898,6 +1898,7 @@ function renderAdmin() {
    <h3 style="margin-top:14px">Branding</h3><div class="row"><button class="btn sm" id="blogo">⬆ School logo</button><button class="btn sm" id="bbas">⬆ Basmalah calligraphy</button></div><p class="muted">The logo and calligraphy are turned white for the banner with the white box removed. ${b.logo ? "Logo uploaded ✓" : ""} ${b.bas ? "Basmalah uploaded ✓" : ""}</p></div>
   ${A.isOwner ? `<div class="card" id="halfcard"><h3>⚖️ Halve points</h3><p class="muted">Halves the points pupils have <b>earned</b> since a date (points taken off stay as they are). You see every pupil's change before anything happens, and a safety backup is saved first.${A.set.halved ? ` <br><b>Last done:</b> ${esc(new Date(A.set.halved.at).toLocaleString("en-GB", { day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" }))}, for points since ${esc(new Date(A.set.halved.since).toLocaleDateString("en-GB", { day: "numeric", month: "long" }))}${A.set.halved.only ? " (SchoolTilaawah points only)" : ""}.` : ""}</p>
    <div class="row"><label class="f" style="margin:0">Earned since<input type="date" id="hfrom" value="2026-12-18"></label><button class="btn o" id="hgo">⚖️ Choose and preview…</button>${A.set.halved ? `<button class="btn" id="hundo">↩ Put the points back</button>` : ""}</div></div>` : ""}
+  ${A.owner ? `<div class="card" id="famcard"><h3>👨‍👩‍👧 Brothers and sisters</h3><p class="muted">Brothers and sisters can share one device in SchoolTilaawah: once you confirm a family here, each of them gets a <b>Swap to my brother or sister</b> button on their menu, and swapping always asks for that child's own secret number (4 numbers). You can see each secret number here, send a reminder, or reset it.</p><button class="btn o" id="famgo">👨‍👩‍👧 Open the families</button><div id="fambox"></div></div>` : ""}
   <div class="card" id="logons"><h3>🕒 Teacher log-ins</h3><p class="muted">Loading…</p></div>
   <div class="card"><h3>Parents</h3><p class="muted">Each parent gets a login that shows only their own child. Parents use the web version of the tracker in any browser (see the setup guide for putting it online).</p>
    <label class="f">Web address of the parents' web version<input type="text" id="appurl" value="${esc(b.appUrl || "")}" placeholder="https://your-school-tracker.netlify.app"></label>
@@ -1911,7 +1912,7 @@ function renderAdmin() {
    <div class="scroll"><table style="margin-top:8px"><thead><tr><th>Year</th><th>Half-term</th><th>Memorise up to</th><th>Qaaidah page</th><th></th></tr></thead><tbody>${(S.targets || []).map((t, i) => `<tr><td><select data-ty="${i}">${YEARN.map((y, j) => `<option value="${j}" ${+t.yr === j ? "selected" : ""}>${y}</option>`).join("")}</select></td><td><select data-th="${i}">${numOpts(6, t.ht)}</select></td><td><select data-tm="${i}"><option value="">—</option>${surahOpts(t.memo)}</select></td><td><input type="number" data-tq="${i}" value="${esc(t.qp || "")}" min="1" max="51" style="width:80px"></td><td><button class="btn sm r" data-tdel="${i}" aria-label="Delete">✕</button></td></tr>`).join("")}</tbody></table></div><button class="btn sm" id="tgadd">＋ Add target</button></div>
   <div class="card"><h3>Master export and restore</h3><p class="muted">Saves every class, pupil, result, point, comment, teacher, group and setting into one file.</p><label class="sw"><input type="checkbox" id="xcred">Include parent logins</label>
    <div class="row" style="margin-top:8px"><button class="btn p" id="xall">⬇ Master export</button><button class="btn" id="rall">⬆ Restore from file</button></div></div></div>`;
-  wireAdmin(C); wireCeleb(); wireInst(); fillLogons(); { const g = $("#hgo"); if (g) g.onclick = () => halvePoints($("#hfrom").value); const u = $("#hundo"); if (u) u.onclick = unhalvePoints; } { const r = $("#tlRec"); if (r) window.TILAAWAH_READING.recCard(r); const c = $("#tlAdm"); if (c && window.TILAAWAH_READING?.adminCard) window.TILAAWAH_READING.adminCard(c); }
+  wireAdmin(C); wireCeleb(); wireInst(); fillLogons(); { const g = $("#famgo"); if (g) { if (FAM.open) { g.remove(); famDraw(); } else g.onclick = () => { g.remove(); famOpen(); }; } } { const g = $("#hgo"); if (g) g.onclick = () => halvePoints($("#hfrom").value); const u = $("#hundo"); if (u) u.onclick = unhalvePoints; } { const r = $("#tlRec"); if (r) window.TILAAWAH_READING.recCard(r); const c = $("#tlAdm"); if (c && window.TILAAWAH_READING?.adminCard) window.TILAAWAH_READING.adminCard(c); }
 }
 async function newPupil(cid, first, last, email, yr) {
   const used = new Set(Object.values(A.P).filter(p => p.cid === cid).map(p => p.fruit));
@@ -2109,6 +2110,61 @@ async function unhalvePoints() {
   for (const p of hit) await mutate(p.id, d => (d.log || []).forEach(l => { if (l.hv) { n += l.v0 - l.v; l.v = l.v0; delete l.v0; delete l.hv; } }));
   const st = { ...A.set }; delete st.halved; await setDoc("adm/settings", st);
   toast(`Points put back for ${hit.length} pupils.`, 6000); render();
+}
+// ---- brothers and sisters: families kept in cfg/families { f: [{ id, m: [pupil ids], at }], no: [surnames that are not one family] }
+const famSur = (p) => String(p.last || "").toLowerCase().normalize("NFKD").replace(/[^a-z]/g, "");
+const FAM = { pupils: [], doc: { f: [], no: [] }, map: null, tlErr: "", pins: {} };
+async function famOpen() {
+  const box = $("#fambox"); if (!box) return; box.innerHTML = `<p class="muted">Loading the pupils…</p>`; FAM.open = true;
+  try { FAM.pupils = await everyPupil(); const g = await A.db.doc("cfg/families").get(); FAM.doc = g.exists ? { f: [], no: [], ...g.data() } : { f: [], no: [] }; }
+  catch (e) { box.innerHTML = `<p class="neg">Couldn't load the pupils: ${esc(e.message)}</p>`; return; }
+  const ids = new Set(FAM.pupils.map(p => p.id)); FAM.doc.f = (FAM.doc.f || []).map(x => ({ ...x, m: (x.m || []).filter(id => ids.has(id)) })).filter(x => x.m.length);
+  famDraw();
+  FAM.map = null; FAM.tlErr = "";
+  const TL = window.TILAAWAH_READING;
+  if (!TL || !TL.signedIn || !TL.signedIn()) { FAM.tlErr = "Sign in to SchoolTilaawah (the تلاوة button) so the families reach the pupils' app and you can see their secret numbers."; return famDraw(); }
+  try { FAM.map = await TL.famPupils(); const r = await TL.famPush(FAM.doc.f.map(x => x.m), FAM.map); if (r.n) toast(`Brothers and sisters brought up to date for ${r.n} pupils in SchoolTilaawah.`, 3500); }
+  catch (e) { FAM.tlErr = "SchoolTilaawah: " + e.message; }
+  famDraw();
+}
+async function famSave(note) {
+  try { await setDoc("cfg/families", { f: FAM.doc.f, no: FAM.doc.no || [], at: Date.now() }); } catch (e) { return toast("Couldn't save: " + e.message, 5000); }
+  if (FAM.map) { try { const r = await window.TILAAWAH_READING.famPush(FAM.doc.f.map(x => x.m), FAM.map); if (r.bad) toast(`Saved, but ${r.bad} pupil${r.bad === 1 ? "" : "s"} couldn't be updated in SchoolTilaawah.`, 5000); else if (note) toast(note, 3000); } catch (e) { toast("Saved here, but SchoolTilaawah said: " + e.message, 5000); } }
+  else if (note) toast(note + " (it reaches SchoolTilaawah once you sign in to it)", 4000);
+  famDraw();
+}
+function famDraw() {
+  const box = $("#fambox"); if (!box) return;
+  const P = Object.fromEntries(FAM.pupils.map(p => [p.id, p])), inFam = new Set(FAM.doc.f.flatMap(x => x.m)), cn = (p) => A.classes[p.cid]?.name || "";
+  const groups = {}; for (const p of FAM.pupils) { const k = famSur(p); if (k && !inFam.has(p.id)) (groups[k] = groups[k] || []).push(p); }
+  const sugg = Object.entries(groups).filter(([k, ps]) => ps.length > 1 && !(FAM.doc.no || []).includes(k)).sort((a, b) => a[0].localeCompare(b[0]));
+  const st = (id) => { if (!FAM.map) return ""; const k = FAM.map[id]; return !k ? `<span class="muted">not in SchoolTilaawah yet</span>` : k.joined ? `<span style="color:#1a8a4a">✓ in SchoolTilaawah</span>` : `<span class="muted">hasn't opened SchoolTilaawah yet</span>`; };
+  const pinCell = (id) => { if (!FAM.map || !FAM.map[id]) return ""; const v = FAM.pins[id];
+    return `<button class="btn sm" data-fpin="${id}">${v == null ? "🔑 Show secret number" : v ? "🔑 " + esc(v) : "🔑 none yet"}</button><button class="btn sm" data-frem="${id}" title="Shows the pupil their secret number next time they open SchoolTilaawah">🔔 Remind</button><button class="btn sm" data-freset="${id}">Reset</button>`; };
+  const others = (fam) => FAM.pupils.filter(p => !fam.m.includes(p.id)).sort((a, b) => famSur(a).localeCompare(famSur(b)) || nm(a).localeCompare(nm(b)));
+  box.innerHTML = `${FAM.tlErr ? `<p class="neg">${esc(FAM.tlErr)}</p>` : FAM.map ? "" : `<p class="muted">Checking SchoolTilaawah…</p>`}
+   <h4 style="margin:12px 0 6px">Families (${FAM.doc.f.length})</h4>
+   ${FAM.doc.f.map((fam, fi) => { const ms = fam.m.map(id => P[id]).filter(Boolean); return `<div class="famB"><div class="row" style="justify-content:space-between"><b>${esc((ms[0]?.last || "Family") + " family")}</b><button class="btn sm r" data-fdel="${fi}">Delete family</button></div>
+     <table class="logt"><tbody>${ms.map(p => `<tr><td><b>${esc(nm(p))}</b> <span class="muted">${esc(cn(p))}</span><br>${st(p.id)}</td><td style="text-align:right">${pinCell(p.id)}<button class="btn sm" data-fout="${fi}:${p.id}" title="Take out of this family">✕</button></td></tr>`).join("")}</tbody></table>
+     <div class="row" style="margin-top:6px"><select data-fadd="${fi}"><option value="">➕ Add a brother or sister…</option>${others(fam).map(p => `<option value="${p.id}">${esc(p.last || "")}, ${esc(p.first || "")} · ${esc(cn(p))}</option>`).join("")}</select></div></div>`; }).join("") || `<p class="muted">None yet: confirm one below, or make one yourself.</p>`}
+   <h4 style="margin:14px 0 6px">Same surname — are they brothers and sisters? (${sugg.length})</h4>
+   ${sugg.map(([k, ps]) => `<div class="famB sug"><b>${esc(ps[0].last)}</b>: ${ps.map(p => `<label class="sw" style="display:inline-flex;margin:2px 8px 2px 0"><input type="checkbox" data-sg="${k}" value="${p.id}" checked> ${esc(nm(p))} <span class="muted">${esc(cn(p))}</span></label>`).join("")}
+     <div class="row" style="margin-top:4px"><button class="btn sm p" data-sok="${k}">✓ Yes, one family</button><button class="btn sm" data-sno="${k}">Not a family</button></div></div>`).join("") || `<p class="muted">No other pupils share a surname.</p>`}
+   <div class="row" style="margin-top:12px"><select id="fnew"><option value="">➕ Make a family, starting with…</option>${FAM.pupils.filter(p => !inFam.has(p.id)).sort((a, b) => famSur(a).localeCompare(famSur(b)) || nm(a).localeCompare(nm(b))).map(p => `<option value="${p.id}">${esc(p.last || "")}, ${esc(p.first || "")} · ${esc(cn(p))}</option>`).join("")}</select>${(FAM.doc.no || []).length ? `<button class="btn sm" id="fnoclr">Show hidden surnames again (${FAM.doc.no.length})</button>` : ""}</div>`;
+  const q = (sel, fn) => box.querySelectorAll(sel).forEach(fn);
+  q("[data-sok]", b => b.onclick = () => { const m = [...box.querySelectorAll(`[data-sg="${b.dataset.sok}"]:checked`)].map(x => x.value); if (m.length < 2) return toast("Tick at least two pupils."); FAM.doc.f.push({ id: "f" + Date.now().toString(36), m, at: Date.now() }); famSave("Family confirmed."); });
+  q("[data-sno]", b => b.onclick = () => { FAM.doc.no = [...(FAM.doc.no || []), b.dataset.sno]; famSave(); });
+  q("[data-fdel]", b => b.onclick = async () => { if (!await sure("Delete this family? The children keep their accounts; they just can't swap on one device any more.", "Delete family")) return; FAM.doc.f.splice(+b.dataset.fdel, 1); famSave("Family deleted."); });
+  q("[data-fout]", b => b.onclick = () => { const [fi, id] = b.dataset.fout.split(":"), fam = FAM.doc.f[+fi]; fam.m = fam.m.filter(x => x !== id); if (fam.m.length < 2 && !confirm("That leaves one child in this family. Keep the family so you can add someone else?")) FAM.doc.f.splice(+fi, 1); famSave("Taken out of the family."); });
+  q("[data-fadd]", s2 => s2.onchange = () => { const id = s2.value, fam = FAM.doc.f[+s2.dataset.fadd]; if (!id || !fam) return; FAM.doc.f.forEach(x => { if (x !== fam) x.m = x.m.filter(y => y !== id); }); FAM.doc.f = FAM.doc.f.filter(x => x.m.length); fam.m.push(id); famSave(`${nm(P[id])} added.`); });
+  const fnew = $("#fnew"); if (fnew) fnew.onchange = () => { if (!fnew.value) return; FAM.doc.f.push({ id: "f" + Date.now().toString(36), m: [fnew.value], at: Date.now() }); famSave("Family made: now add the brothers and sisters."); };
+  const fc = $("#fnoclr"); if (fc) fc.onclick = () => { FAM.doc.no = []; famSave(); };
+  const TL = window.TILAAWAH_READING, k = (id) => FAM.map && FAM.map[id];
+  q("[data-fpin]", b => b.onclick = async () => { try { FAM.pins[b.dataset.fpin] = await TL.pinGet(k(b.dataset.fpin)); famDraw(); } catch (e) { toast(e.code === 403 ? "SchoolTilaawah didn't allow it: only that class's teacher (or a super admin, with the newest rules) can see it." : e.message, 5000); } });
+  q("[data-frem]", b => b.onclick = async () => { try { await TL.pinRemind(k(b.dataset.frem)); toast(`${nm(P[b.dataset.frem])} will see their secret number next time they open SchoolTilaawah.`, 4500); } catch (e) { toast(e.message, 5000); } });
+  q("[data-freset]", b => b.onclick = async () => { const id = b.dataset.freset, r = await dialog(`<h2>🔑 New secret number for ${esc(nm(P[id]))}</h2><label class="f">4 numbers<input name="pin" inputmode="numeric" maxlength="4" value="${1000 + Math.floor(Math.random() * 9000)}"></label><label class="sw" style="display:flex"><input type="checkbox" name="rem" checked> Show it to ${esc(P[id].first || "them")} next time they open SchoolTilaawah</label><div class="row"><button class="btn p" data-v="ok">Save</button><button class="btn" data-v="x">Cancel</button></div>`);
+    if (r.v !== "ok") return; const pin = String(r.form.pin || "").replace(/\D/g, ""); if (pin.length !== 4) return toast("It needs 4 numbers.");
+    try { await TL.pinSet(k(id), pin); if (r.form.rem) await TL.pinRemind(k(id)); FAM.pins[id] = pin; famDraw(); toast(`${nm(P[id])}'s secret number is now ${pin}.`, 4500); } catch (e) { toast(e.code === 403 ? "SchoolTilaawah didn't allow it: only that class's teacher (or a super admin, with the newest rules) can change it." : e.message, 5000); } });
 }
 async function masterExport(withCred, only) {
   toast("Gathering everything…");
